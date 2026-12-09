@@ -44,7 +44,7 @@ export type Account = {
   detail: string
   connected: boolean
 }
-export type Status = 'Published' | 'Scheduled' | 'Failed' | 'Cancelled'
+export type Status = 'Published' | 'Scheduled' | 'Failed' | 'Cancelled' | 'Uncertain'
 export type Publication = {
   id: string
   platform: Platform
@@ -57,6 +57,7 @@ export type Publication = {
   scheduledFor?: string
   error?: string
   engagement: number
+  simulated?: boolean
 }
 export type Idea = { id: string; text: string; date: string }
 export type Readiness = {

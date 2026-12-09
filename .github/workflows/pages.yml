@@ -1,4 +1,4 @@
-name: Deploy ContentStudio to GitHub Pages
+name: Validate and deploy ContentStudio to Cloudflare Pages
 
 on:
   push:
@@ -8,42 +8,32 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: cloudflare-pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
           cache: npm
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
-      - name: Build the Pages site
+      - run: npm run build
         env:
-          VITE_ENABLE_MOCK_API: 'true'
-        run: npm run build -- --mode github-pages
-      - uses: actions/upload-pages-artifact@v4
+          VITE_ENABLE_MOCK_API: 'false'
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_APP_NAME: ContentStudio
+      - uses: cloudflare/wrangler-action@v3
+        if: ${{ vars.CLOUDFLARE_PAGES_PROJECT != '' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name "${{ vars.CLOUDFLARE_PAGES_PROJECT }}" --branch "${{ github.ref_name }}"

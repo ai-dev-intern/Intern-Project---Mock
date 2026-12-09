@@ -1,0 +1,328 @@
+import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
+import { requireUser, admin } from '../_shared/supabase.ts'
+import { answerHelp, generateDescription } from '../_shared/groq.ts'
+import { connectWordPress } from '../_shared/wordpress.ts'
+import { processDueJobs, toPublication } from '../_shared/publishing.ts'
+
+function assert(ok: unknown, message: string, status = 400): asserts ok {
+  if (!ok) throw Object.assign(new Error(message), { status })
+}
+
+function routeId(path: string, prefix: string, suffix = '') {
+  if (!path.startsWith(prefix) || (suffix && !path.endsWith(suffix))) return null
+  const part = path.slice(prefix.length, suffix ? -suffix.length : undefined)
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return null
+  }
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return '{' + Object.keys(record).sort().map((key) => JSON.stringify(key) + ':' + canonical(record[key])).join(',') + '}'
+  }
+  return JSON.stringify(value)
+}
+
+async function contentHash(value: unknown) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function recordApproval(userId: string, body: Record<string, unknown>) {
+  const draft = body.draft as Record<string, unknown> | undefined
+  assert(body.approved === true && draft && typeof draft.id === 'string', 'Explicit approval is required.')
+  assert(Array.isArray(draft.selected) && draft.selected.length > 0, 'Select at least one destination.')
+  const versions = draft.versions as Record<string, unknown>
+  const entries = []
+  for (const platform of draft.selected as string[]) {
+    assert(['linkedin', 'reddit', 'blog'].includes(platform), 'Unsupported publishing destination.')
+    assert(versions?.[platform] && typeof versions[platform] === 'object', 'Platform version is missing.')
+    entries.push({
+      platform: platform === 'blog' ? 'wordpress' : platform,
+      content_hash: await contentHash(versions[platform]),
+    })
+  }
+  const { error } = await admin.rpc('record_publication_approval', {
+    p_user_id: userId,
+    p_draft_id: draft.id,
+    p_entries: entries,
+  })
+  if (error) throw Object.assign(new Error(error.message), { status: 400 })
+  return { approved: true, expiresInSeconds: 600 }
+}
+
+async function ownedDraft(userId: string, id: string) {
+  const { data, error } = await admin.from('drafts').select('id,user_id,payload').eq('id', id).maybeSingle()
+  if (error) throw Object.assign(new Error('Could not load the draft.'), { status: 500 })
+  assert(data?.user_id === userId, 'Draft not found.', 404)
+  return data
+}
+
+async function saveDraft(userId: string, draft: Record<string, unknown>) {
+  assert(typeof draft.id === 'string' && draft.id.length < 80, 'Invalid draft ID.')
+  const { data: existing, error: lookupError } = await admin
+    .from('drafts').select('user_id').eq('id', draft.id).maybeSingle()
+  if (lookupError) throw Object.assign(new Error('Could not check the draft owner.'), { status: 500 })
+  assert(!existing || existing.user_id === userId, 'Draft not found.', 404)
+  const { data, error } = await admin.from('drafts').upsert({
+    id: draft.id,
+    user_id: userId,
+    payload: draft,
+    updated_at: typeof draft.updatedAt === 'string' ? draft.updatedAt : new Date().toISOString(),
+  }, { onConflict: 'id' }).select('payload').single()
+  if (error || !data) throw Object.assign(new Error('Could not save the draft.'), { status: 500 })
+  return data.payload
+}
+
+async function listAccounts(userId: string) {
+  const { data, error } = await admin
+    .from('connected_accounts')
+    .select('id,platform,name,detail,connected,site_url')
+    .eq('user_id', userId)
+    .order('created_at')
+  if (error) throw Object.assign(new Error('Could not load connected accounts.'), { status: 500 })
+  const accounts = (data ?? []).map((item) => ({
+    id: item.id,
+    platform: item.platform === 'wordpress' ? 'blog' : item.platform,
+    name: item.name,
+    detail: item.platform === 'wordpress' ? 'WordPress' : item.detail,
+    connected: item.connected,
+  }))
+  for (const platform of ['linkedin', 'reddit']) {
+    if (!accounts.some((item) => item.platform === platform)) {
+      accounts.push({
+        id: 'preview-' + platform,
+        platform,
+        name: platform === 'linkedin' ? 'LinkedIn preview' : 'Reddit preview',
+        detail: 'Preview only — live app access is not configured',
+        connected: false,
+      })
+    }
+  }
+  if (!accounts.some((item) => item.platform === 'blog')) {
+    accounts.push({
+      id: 'preview-wordpress',
+      platform: 'blog',
+      name: 'WordPress test site',
+      detail: 'Connect an authorized WordPress test site',
+      connected: false,
+    })
+  }
+  return accounts
+}
+
+async function accountFor(userId: string, platform: string, requestedId: string) {
+  if (platform !== 'blog') return null
+  const query = admin.from('connected_accounts')
+    .select('id').eq('user_id', userId).eq('platform', 'wordpress').eq('connected', true)
+  const { data, error } = requestedId && !requestedId.startsWith('preview-')
+    ? await query.eq('id', requestedId).maybeSingle()
+    : await query.limit(1).maybeSingle()
+  if (error) throw Object.assign(new Error('Could not verify the publishing account.'), { status: 500 })
+  assert(data?.id, 'Connect an authorized WordPress test site before publishing.', 400)
+  return data.id as string
+}
+
+async function createBatch(userId: string, body: Record<string, unknown>, scheduled: boolean) {
+  const draft = body.draft as Record<string, unknown> | undefined
+  assert(draft && Array.isArray(draft.selected) && draft.selected.length > 0, 'Select at least one destination.')
+  assert(body.approved === true, 'Approve the selected platform versions before publishing.')
+  const publishAt = scheduled ? new Date(String(body.scheduledFor ?? '')) : new Date(Date.now() - 5000)
+  assert(Number.isFinite(publishAt.getTime()) && (!scheduled || publishAt.getTime() > Date.now()), 'Choose a future publication time.')
+  assert(publishAt.getTime() < Date.now() + 366 * 24 * 60 * 60 * 1000, 'Schedule posts less than a year ahead.')
+  const versions = draft.versions as Record<string, Record<string, unknown>>
+  const entries = []
+  for (const platform of draft.selected as string[]) {
+    assert(['linkedin', 'reddit', 'blog'].includes(platform), 'Unsupported publishing destination.')
+    const version = versions?.[platform]
+    assert(version && Object.values(version).some((value) => typeof value === 'string' && value.trim()), 'Add content before publishing.')
+    const accountId = await accountFor(
+      userId,
+      platform,
+      typeof version.accountId === 'string' ? version.accountId : '',
+    )
+    const draftId = String(draft.id ?? '')
+    assert(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(draftId), 'Invalid draft ID.')
+    const approvalHash = await contentHash(version)
+    entries.push({
+      platform: platform === 'blog' ? 'wordpress' : platform,
+      account_id: accountId,
+      title: String(version.title || version.hook || draft.idea || 'Untitled post').slice(0, 200),
+      content: {
+        version,
+        linkedinLimit: body.linkedinLimit ?? 3000,
+        draft_id: draftId,
+        content_hash: approvalHash,
+      },
+      simulated: platform !== 'blog',
+    })
+  }
+  const { data, error } = await admin.rpc('create_publication_batch', {
+    p_user_id: userId,
+    p_entries: entries,
+    p_publish_at: publishAt.toISOString(),
+  })
+  if (error) {
+    const isQuota = error.code === 'P0001'
+    throw Object.assign(new Error(error.message), { status: isQuota ? 429 : 400 })
+  }
+  if (!scheduled) await processDueJobs(20)
+  const ids = (data ?? []).map((item: { id: string }) => item.id)
+  const { data: updated, error: readError } = await admin
+    .from('publishing_history').select('*').eq('user_id', userId).in('id', ids)
+  if (readError) throw Object.assign(new Error('Publication was queued but its status could not be loaded.'), { status: 503 })
+  return (updated ?? []).map((item) => toPublication(item))
+}
+
+async function handle(userId: string, method: string, path: string, body: Record<string, unknown> = {}) {
+  if (method === 'GET' && path === '/drafts') {
+    const { data, error } = await admin.from('drafts').select('payload').eq('user_id', userId).order('updated_at', { ascending: false })
+    if (error) throw Object.assign(new Error('Could not load drafts.'), { status: 500 })
+    return (data ?? []).map((item) => item.payload)
+  }
+  if (method === 'POST' && path === '/drafts') return saveDraft(userId, body as Record<string, unknown>)
+  const contentId = routeId(path, '/content/')
+  if (method === 'PUT' && contentId) {
+    await ownedDraft(userId, contentId)
+    return saveDraft(userId, body as Record<string, unknown>)
+  }
+  const draftId = routeId(path, '/drafts/')
+  if (method === 'DELETE' && draftId) {
+    await ownedDraft(userId, draftId)
+    const { error } = await admin.from('drafts').delete().eq('id', draftId).eq('user_id', userId)
+    if (error) throw Object.assign(new Error('Could not delete the draft.'), { status: 500 })
+    return null
+  }
+  if (method === 'POST' && draftId?.endsWith('/duplicate')) {
+    const id = decodeURIComponent(path.slice('/drafts/'.length, -'/duplicate'.length))
+    const { payload } = await ownedDraft(userId, id)
+    const duplicate = { ...payload, id: crypto.randomUUID(), updatedAt: new Date().toISOString() }
+    return saveDraft(userId, duplicate)
+  }
+  if (method === 'GET' && path === '/platforms') return listAccounts(userId)
+  if (method === 'POST' && path === '/platforms/wordpress') {
+    assert(typeof body.siteUrl === 'string' && typeof body.username === 'string' && typeof body.applicationPassword === 'string', 'Enter WordPress connection details.')
+    return connectWordPress(userId, body.siteUrl, body.username, body.applicationPassword)
+  }
+  const disconnectId = routeId(path, '/platforms/', '/connection')
+  if (method === 'DELETE' && disconnectId) {
+    const { data, error } = await admin.from('connected_accounts').update({ connected: false }).eq('id', disconnectId).eq('user_id', userId).select('id').maybeSingle()
+    if (error || !data) throw Object.assign(new Error('Connected account not found.'), { status: 404 })
+    const { error: credentialError } = await admin.from('provider_credentials')
+      .delete().eq('account_id', disconnectId).eq('user_id', userId)
+    if (credentialError) throw Object.assign(new Error('Account disconnected, but its saved credentials could not be removed.'), { status: 500 })
+    return { id: data.id, connected: false }
+  }
+  if (method === 'POST' && path === '/ai/description') {
+    assert(body.draft && typeof body.draft === 'object', 'Draft is required.')
+    assert(typeof body.platform === 'string', 'Select a platform.')
+    const description = await generateDescription(userId, body.platform, body.draft as Record<string, unknown>)
+    return { description }
+  }
+  if (method === 'POST' && path === '/help') {
+    assert(typeof body.message === 'string', 'Enter a question.')
+    return { answer: await answerHelp(userId, body.message) }
+  }
+  if (method === 'POST' && path === '/approval') return recordApproval(userId, body)
+  if (method === 'POST' && path === '/publishing') return createBatch(userId, body, false)
+  if (method === 'POST' && path === '/scheduling') return createBatch(userId, body, true)
+  if (method === 'GET' && path === '/publishing/history') {
+    const { data, error } = await admin.from('publishing_history').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+    if (error) throw Object.assign(new Error('Could not load publishing history.'), { status: 500 })
+    return (data ?? []).map((item) => toPublication(item))
+  }
+  const cancelId = routeId(path, '/scheduling/')
+  if (method === 'DELETE' && cancelId) {
+    const { data, error } = await admin.rpc('cancel_publication_job', { p_user_id: userId, p_history_id: cancelId })
+    if (error) throw Object.assign(new Error(error.message), { status: error.code === 'P0001' ? 409 : 404 })
+    return toPublication(data)
+  }
+  const retryId = routeId(path, '/publishing/', '/retry')
+  if (method === 'POST' && retryId) {
+    const { error } = await admin.rpc('retry_publication_job', { p_user_id: userId, p_history_id: retryId })
+    if (error) throw Object.assign(new Error(error.message), { status: error.code === 'P0001' ? 409 : 400 })
+    await processDueJobs(20)
+    const { data: updated } = await admin.from('publishing_history').select('*').eq('id', retryId).eq('user_id', userId).single()
+    return toPublication(updated)
+  }
+  if (method === 'GET' && path === '/analytics') {
+    const [{ data: history }, { count: draftCount }, { count: connectedCount }] = await Promise.all([
+      admin.from('publishing_history').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+      admin.from('drafts').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+      admin.from('connected_accounts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('connected', true),
+    ])
+    return {
+      history: (history ?? []).map((item) => toPublication(item)),
+      draftCount: draftCount ?? 0,
+      connectedCount: connectedCount ?? 0,
+    }
+  }
+  if (method === 'POST' && path === '/readiness') {
+    const hasText = Object.values((body.version ?? {}) as Record<string, unknown>)
+      .some((value) => typeof value === 'string' && value.trim())
+    return {
+      score: hasText ? 100 : 0,
+      checks: [{ label: 'Content available', detail: 'Add content to your version.', ok: hasText, blocking: true }],
+      assessment: [],
+    }
+  }
+  throw Object.assign(new Error('Unknown ContentStudio API route.'), { status: 404 })
+}
+
+async function readJsonBody(request: Request) {
+  const reader = request.body?.getReader()
+  assert(reader, 'A JSON request body is required.')
+  const chunks: Uint8Array[] = []
+  let length = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    length += value.length
+    if (length > 2_000_000) {
+      await reader.cancel()
+      throw Object.assign(new Error('Request body is too large.'), { status: 413 })
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(length)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    throw Object.assign(new Error('Invalid JSON request body.'), { status: 400 })
+  }
+}
+
+Deno.serve(async (request) => {
+  const origin = request.headers.get('Origin')
+  if (request.method === 'OPTIONS')
+    return new Response('ok', { headers: corsHeaders(origin) })
+  if (origin && corsHeaders(origin)['Access-Control-Allow-Origin'] === 'null')
+    return jsonResponse({ error: 'Origin not allowed.' }, 403, origin)
+  try {
+    const bodyLength = Number(request.headers.get('Content-Length') ?? '0')
+    assert(!Number.isFinite(bodyLength) || bodyLength <= 2_000_000, 'Request body is too large.', 413)
+    assert(request.method === 'POST', 'Use POST for the Edge Function API.', 405)
+    const user = await requireUser(request)
+    const input = await readJsonBody(request)
+    assert(input && typeof input.method === 'string' && typeof input.path === 'string', 'Invalid API request.')
+    const result = await handle(user.id, input.method, input.path, input.body ?? {})
+    return jsonResponse(result, 200, origin)
+  } catch (error) {
+    const status = Number((error as { status?: number }).status) || 500
+    const message = error instanceof Error ? error.message : 'Request failed.'
+    const headers = Number.isFinite(Number((error as { retryAfter?: string }).retryAfter))
+      ? { 'Retry-After': String((error as { retryAfter?: string }).retryAfter) }
+      : {}
+    if (status >= 500) console.error('ContentStudio API error:', message)
+    return jsonResponse({ error: message }, status, origin, headers)
+  }
+})

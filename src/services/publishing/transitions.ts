@@ -6,6 +6,7 @@ const transitions: Record<Status, Status[]> = {
   Failed: ['Published', 'Failed'],
   Published: [],
   Cancelled: [],
+  Uncertain: [],
 }
 export function transition(from: Status, next: Status): Status {
   if (!transitions[from].includes(next))

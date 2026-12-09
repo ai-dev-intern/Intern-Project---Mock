@@ -12,7 +12,9 @@ Copy `.env.example` to `.env.local` to override defaults. Vite exposes `VITE_` v
 | VITE_APP_MODE        | Vite mode             | Mode displayed in Developer Tools           |
 | VITE_ENABLE_MOCK_API | true                  | Selects the local mock adapter              |
 | VITE_ENABLE_DEVTOOLS | true in development   | Enables the development route and inspector |
-| VITE_API_BASE_URL    | http://localhost:3000 | Base URL for the ContentStudio gateway      |
+| VITE_SUPABASE_URL    | unset                 | Public Supabase project URL                  |
+| VITE_SUPABASE_ANON_KEY | unset               | Public Supabase anon/publishable key         |
+| VITE_API_BASE_URL    | Supabase Edge API     | Optional custom frontend API URL             |
 
 ## Commands
 
@@ -33,9 +35,9 @@ Run `npx playwright install chromium` once before browser tests. To use an exist
 
 ## Hosting
 
-Serve `dist/` on a static host with a fallback to `index.html` for SPA routes. In mock mode, the browser stores a versioned demonstration snapshot. A fresh origin starts with sample records. Production builds omit the Developer Tools route.
+Deploy `dist/` to Cloudflare Pages. The `public/_redirects` file maps SPA routes to `index.html` so direct reloads work. Production builds omit the Developer Tools route. Hosted mode uses Supabase Auth and Edge Functions; configure GitHub OAuth callback/redirect allowlists and server-only Groq/WordPress/worker secrets as described in the README.
 
-GitHub Pages uses the repository's GitHub Actions publishing source. The Pages workflow reads the site's base path, verifies the source, and deploys a Pages-specific build on pushes to the default branch. That build uses hash routes such as `/#/studio` so direct links and reloads work on static hosting.
+The GitHub Actions workflow validates and deploys through Wrangler when `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_PAGES_PROJECT`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` are configured.
 
 ## Windows verification
 

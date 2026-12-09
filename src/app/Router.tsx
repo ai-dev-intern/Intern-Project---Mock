@@ -1,10 +1,13 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, HashRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { Card, Empty, ResourceStatus } from '@/components/shared/ui'
 import { useDeveloper } from '@/stores/developer'
 import { services } from '@/services'
 import { config } from './config'
+import ProtectedWorkspace from '@/features/auth/ProtectedWorkspace'
+import SignIn from '@/features/auth/SignIn'
 
 const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
 const Composer = lazy(() => import('@/features/composer/Composer'))
@@ -34,7 +37,7 @@ function NotFound() {
 export default function AppRouter() {
   const scheduling = useDeveloper((state) => state.flags.scheduling)
   useEffect(() => {
-    if (!scheduling) return
+    if (!scheduling || !config.mock) return
     const run = () => {
       void services.scheduling.processDue().catch(() => undefined)
     }
@@ -47,31 +50,38 @@ export default function AppRouter() {
     }
   }, [scheduling])
   return (
-    <Router>
-      <Suspense
-        fallback={
-          <div className="main-content">
-            <ResourceStatus loading error="" refresh={() => undefined} />
-          </div>
-        }
-      >
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="create" element={<Composer />} />
-            <Route path="studio" element={<Studio />} />
-            <Route path="drafts" element={<Drafts />} />
-            {scheduling && <Route path="calendar" element={<Calendar />} />}
-            <Route path="history" element={<History />} />
-            <Route path="integrations" element={<Integrations />} />
-            <Route path="ideas" element={<Ideas />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="settings" element={<Settings />} />
-            {Developer && config.devtools && <Route path="developer" element={<Developer />} />}
-            <Route path="*" element={<NotFound />} />
-          </Route>
-        </Routes>
-      </Suspense>
-    </Router>
+    <AuthProvider>
+      <Router>
+        <Suspense
+          fallback={
+            <div className="main-content">
+              <ResourceStatus loading error="" refresh={() => undefined} />
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/sign-in" element={<SignIn />} />
+            <Route path="/auth/callback" element={<SignIn />} />
+            <Route element={<ProtectedWorkspace />}>
+              <Route element={<AppLayout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="create" element={<Composer />} />
+                <Route path="studio" element={<Studio />} />
+                <Route path="drafts" element={<Drafts />} />
+                {scheduling && <Route path="calendar" element={<Calendar />} />}
+                <Route path="history" element={<History />} />
+                <Route path="integrations" element={<Integrations />} />
+                <Route path="ideas" element={<Ideas />} />
+                <Route path="analytics" element={<Analytics />} />
+                <Route path="settings" element={<Settings />} />
+                {Developer && config.devtools && <Route path="developer" element={<Developer />} />}
+                <Route path="*" element={<NotFound />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </Router>
+    </AuthProvider>
   )
 }

@@ -17,4 +17,8 @@ export const services = config.mock
           }
         : {},
     )
-  : createGatewayAdapter(config.backendUrl)
+  : createGatewayAdapter(
+      config.backendUrl ||
+        (config.supabaseUrl ? config.supabaseUrl.replace(/\/$/, '') + '/functions/v1/api' : ''),
+      config.supabaseAnonKey,
+    )

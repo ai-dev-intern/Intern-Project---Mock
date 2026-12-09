@@ -234,6 +234,7 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
         linkedinLimit,
         scheduledFor: scheduled ? new Date(scheduled).toISOString() : undefined,
       }
+      await services.publishing.approve(input)
       const results =
         pending === 'publish'
           ? await services.publishing.publish(input)
@@ -356,6 +357,22 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
                 >
                   <Sparkles size={16} />
                   {busy === 'generation' ? 'Generating…' : 'Generate content'}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!draft.idea.trim()}
+                  onClick={() =>
+                    void run('description', async () => {
+                      const result = await services.ai.generateDescription({ draft, platform: active })
+                      changeVersion(active, {
+                        [active === 'blog' ? 'description' : 'body']: result.description,
+                      })
+                      notify('Description generated. Edit it before publishing.')
+                    })
+                  }
+                >
+                  <Sparkles size={16} />
+                  {busy === 'description' ? 'Generating…' : 'Generate Description'}
                 </Button>
                 {!!previous.length && (
                   <Button variant="outline" onClick={undo}>

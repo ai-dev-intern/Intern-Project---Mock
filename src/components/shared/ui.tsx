@@ -124,7 +124,7 @@ export function PlatformIcon({ platform, small = false }: { platform: Platform; 
     </span>
   )
 }
-export function Badge({ status }: { status: Status }) {
+export function Badge({ status, simulated = false }: { status: Status; simulated?: boolean }) {
   const Icon =
     status === 'Published'
       ? Check
@@ -136,7 +136,9 @@ export function Badge({ status }: { status: Status }) {
   return (
     <span className={'badge badge-' + status.toLowerCase()}>
       <Icon size={12} />
-      {status === 'Published' && config.mock ? 'Simulated published' : status}
+        {status === 'Published' && (config.mock || simulated)
+          ? 'Simulated published'
+          : status}
     </span>
   )
 }

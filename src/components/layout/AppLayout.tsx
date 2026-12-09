@@ -13,6 +13,7 @@ import {
   History,
   LayoutDashboard,
   Lightbulb,
+  LogOut,
   Menu,
   Moon,
   PanelLeftClose,
@@ -32,6 +33,10 @@ import { useDeveloper } from '@/stores/developer'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Toasts } from '@/components/shared/ui'
+import { useAuth } from '@/app/AuthContext'
+import { auth } from '@/services/auth'
+import HelpWidget from '@/features/help/HelpWidget'
+import { notifyError } from '@/stores/notifications'
 
 const groups = [
   {
@@ -69,6 +74,7 @@ export default function AppLayout() {
   const [search, setSearch] = useState('')
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { session } = useAuth()
   const menu = groups.map((group) => ({
     ...group,
     items: group.items.filter(
@@ -306,6 +312,19 @@ export default function AppLayout() {
         </form>
       </Dialog>
       <Toasts />
+      {config.authEnabled && session && (
+        <Button
+          className="sign-out-button"
+          variant="ghost"
+          size="icon"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => void auth.signOut().catch((error: unknown) => notifyError(error))}
+        >
+          <LogOut size={17} />
+        </Button>
+      )}
+      <HelpWidget />
     </div>
   )
 }

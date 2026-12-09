@@ -2,6 +2,7 @@ import { ServiceError, type PublishRequest, type Services } from '@/services/api
 import { generateVersions } from '@/services/ai/generate'
 import { assess } from '@/services/publishing/readiness'
 import { transition } from '@/services/publishing/transitions'
+import { getHelpAnswer } from '@/features/help/faq'
 import type { createRepository } from '@/services/mock/repository'
 import type { RequestLog, Scenario } from '@/stores/developer'
 import type { Draft, Publication } from '@/types/content'
@@ -152,11 +153,29 @@ export function createMockAdapter(
             throw new ServiceError(400, 'Enter an idea and select a platform.')
           return generateVersions(input)
         }),
+      generateDescription: ({ draft, platform }) =>
+        request('POST', '/ai/description', { platform }, () => {
+          if (!draft.idea.trim()) throw new ServiceError(400, 'Enter an idea first.')
+          const description = draft.idea.trim().replace(/\s+/g, ' ').slice(0, 155)
+          return { description }
+        }),
+    },
+    help: {
+      ask: (message) =>
+        request('POST', '/help', { message }, () => ({
+          answer: getHelpAnswer(message),
+        })),
     },
     platforms: {
       list: () => request('GET', '/platforms', null, () => repo.read().accounts),
       connect: (id) =>
         request('POST', '/platforms/:id/connect', { id }, () => setAccount(id, true)),
+      connectWordPress: () =>
+        request('POST', '/platforms/wordpress', null, () => {
+          const account = repo.read().accounts.find((item) => item.platform === 'blog')
+          if (!account) throw new ServiceError(404, 'WordPress demo account not found.')
+          return setAccount(account.id, true)
+        }),
       disconnect: (id) =>
         request('DELETE', '/platforms/:id/connection', { id }, () => setAccount(id, false)),
     },
@@ -180,6 +199,11 @@ export function createMockAdapter(
         }),
     },
     publishing: {
+      approve: (input) =>
+        request('POST', '/approval', input, () => {
+          if (!input.approved || !input.draft.selected.length)
+            throw new ServiceError(400, 'Approve at least one platform to continue.')
+        }),
       history: () => request('GET', '/publishing/history', null, () => repo.read().history),
       publish: (input) =>
         request('POST', '/publishing', input, (scenario) => submit(input, scenario, false)),

@@ -116,7 +116,7 @@ export default function Calendar() {
                   <strong>{item.title}</strong>
                   <small>{dateLabel(item.scheduledFor!)}</small>
                 </div>
-                <Badge status={item.status} />
+                <Badge status={item.status} simulated={item.simulated} />
               </div>
               <Button variant="ghost" size="sm" onClick={() => setCancel(item)}>
                 Cancel scheduled post

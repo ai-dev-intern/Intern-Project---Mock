@@ -224,7 +224,7 @@ export default function Dashboard() {
                       <strong>{post.title}</strong>
                       <small>{dateLabel(post.scheduledFor || post.date)}</small>
                     </div>
-                    <Badge status={post.status} />
+                    <Badge status={post.status} simulated={post.simulated} />
                   </div>
                 ))}
               </div>
@@ -288,7 +288,7 @@ export default function Dashboard() {
                       <strong>{post.title}</strong>
                       <small>{dateLabel(post.date)}</small>
                     </div>
-                    <Badge status={post.status} />
+                    <Badge status={post.status} simulated={post.simulated} />
                   </div>
                 ))
             ) : (

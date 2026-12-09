@@ -86,7 +86,7 @@ export default function History() {
               </small>
               {item.error && <small className="text-danger">{item.error}</small>}
             </div>
-            <Badge status={item.status} />
+            <Badge status={item.status} simulated={item.simulated} />
             {item.status === 'Failed' && enabled && (
               <Button
                 size="sm"

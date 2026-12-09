@@ -26,13 +26,26 @@ export interface ContentService {
 }
 export interface AIService {
   generate(input: GenerateRequest): Promise<Partial<Record<Platform, Version>>>
+  generateDescription(input: {
+    draft: Draft
+    platform: Platform
+  }): Promise<{ description: string }>
+}
+export interface HelpService {
+  ask(message: string): Promise<{ answer: string }>
 }
 export interface PlatformService {
   list(): Promise<Account[]>
   connect(id: string): Promise<Account>
+  connectWordPress(input: {
+    siteUrl: string
+    username: string
+    applicationPassword: string
+  }): Promise<Account>
   disconnect(id: string): Promise<Account>
 }
 export interface PublishingService {
+  approve(input: PublishRequest): Promise<void>
   publish(input: PublishRequest): Promise<Publication[]>
   history(): Promise<Publication[]>
   retry(id: string): Promise<Publication>
@@ -62,6 +75,7 @@ export interface ReadinessService {
 export interface Services {
   content: ContentService
   ai: AIService
+  help: HelpService
   platforms: PlatformService
   publishing: PublishingService
   scheduling: SchedulingService
