@@ -1,4 +1,5 @@
 import { ImagePlus, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Field, PlatformIcon, ReadableText } from '@/components/shared/ui'
 import { Button } from '@/components/ui/button'
 import { blogDestinations, communities, flairs, platformInfo } from '@/constants/platforms'
@@ -11,11 +12,13 @@ export function VersionEditor({
   version,
   onChange,
   limit,
+  descriptionControls,
 }: {
   platform: Platform
   version: Version
   onChange: (patch: Partial<Version>) => void
   limit: number
+  descriptionControls?: ReactNode
 }) {
   const line = (key: keyof Version, label: string, placeholder?: string) => (
     <Field label={label}>
@@ -43,6 +46,7 @@ export function VersionEditor({
       {platform === 'linkedin' && (
         <>
           {line('hook', 'Opening hook', 'Write an opening line')}
+          {descriptionControls}
           {body('Main post')}
           {line('tags', 'Hashtags', '#BuildingInPublic')}
           {line('cta', 'Call to action', 'Invite readers to respond')}
@@ -62,9 +66,9 @@ export function VersionEditor({
               <option value="link">Link post</option>
             </select>
           </Field>
-          {version.postType === 'link'
-            ? line('link', 'Link URL', 'https://example.com')
-            : body('Markdown body')}
+          {version.postType === 'link' && line('link', 'Link URL', 'https://example.com')}
+          {descriptionControls}
+          {body(version.postType === 'link' ? 'Link description (optional)' : 'Markdown body')}
           <details className="rules">
             <summary>Example community rules</summary>
             <ul>
@@ -89,6 +93,7 @@ export function VersionEditor({
           {line('headings', 'Section headings', 'Context, Lessons, Next steps')}
           {body('Article body')}
           {line('seoTitle', 'SEO title')}
+          {descriptionControls}
           {line('description', 'Meta description')}
           {line('tags', 'Tags', 'Writing, Product')}
           {line('category', 'Category', 'Product updates')}

@@ -1,4 +1,11 @@
+import type { HelpMessage } from '@/services/api/contracts'
+
 const entries = [
+  {
+    terms: ['description', 'refine', 'template'],
+    answer:
+      'In Create Post, select a platform and choose Generate or Refine existing. Enter a description first if refining. You can edit, apply or dismiss the suggestion, or use a template.',
+  },
   {
     terms: ['draft', 'save', 'autosave', 'edit'],
     answer:
@@ -26,8 +33,17 @@ const entries = [
   },
 ]
 
-export function getHelpAnswer(message: string) {
-  const normalized = message.toLowerCase()
-  const match = entries.find((entry) => entry.terms.some((term) => normalized.includes(term)))
+export function getHelpAnswer(message: string, history: HelpMessage[] = []) {
+  const match = [
+    message,
+    ...history
+      .filter((turn) => turn.role === 'user')
+      .reverse()
+      .map((turn) => turn.text),
+  ]
+    .map((text) =>
+      entries.find((entry) => entry.terms.some((term) => text.toLowerCase().includes(term))),
+    )
+    .find(Boolean)
   return match?.answer ?? 'I don’t have an answer for that in the ContentStudio help guide.'
 }

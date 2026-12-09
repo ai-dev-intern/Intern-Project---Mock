@@ -5,8 +5,8 @@ import { ServiceError, type Services } from './contracts'
 /** Supabase Edge Function gateway; the browser sends only its public anon key and user JWT. */
 export function createGatewayAdapter(base: string, anonKey: string): Services {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const session = await auth.restore()
-    if (!session) throw new ServiceError(401, 'Sign in to use this workspace.', 'UNAUTHORIZED')
+    const session = await auth.restore().catch(() => null)
+    if (!session) throw new ServiceError(401, 'Sign in again to continue.', 'UNAUTHORIZED')
     const response = await fetch(base.replace(/\/$/, ''), {
       method: 'POST',
       headers: {
@@ -19,6 +19,8 @@ export function createGatewayAdapter(base: string, anonKey: string): Services {
       throw new ServiceError(503, 'Could not reach the configured ContentStudio gateway.')
     })
     const result = await response.json().catch(() => ({}))
+    if (response.status === 401)
+      throw new ServiceError(401, 'Your session has expired. Sign in again to continue.', 'UNAUTHORIZED')
     if (!response.ok)
       throw new ServiceError(
         response.status,
@@ -33,7 +35,7 @@ export function createGatewayAdapter(base: string, anonKey: string): Services {
       generate: async (input) => generateVersions(input),
       generateDescription: (input) => request('POST', '/ai/description', input),
     },
-    help: { ask: (message) => request('POST', '/help', { message }) },
+    help: { ask: (message, history) => request('POST', '/help', { message, history }) },
     content: { update: (draft) => request('PUT', byId('/content', draft.id), draft) },
     drafts: {
       list: () => request('GET', '/drafts'),

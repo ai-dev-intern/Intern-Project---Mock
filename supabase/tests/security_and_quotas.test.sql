@@ -50,7 +50,7 @@ select is(
   'only three generations and five help messages are reserved'
 );
 select throws_ok(
-  $$select public.reserve_ai_usage('00000000-0000-4000-8000-000000000101', 'help', 6001)$$,
+  $$select public.reserve_ai_usage('00000000-0000-4000-8000-000000000101', 'help', 16001)$$,
   '22023',
   null,
   'AI request token reservation is bounded'

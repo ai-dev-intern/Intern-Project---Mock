@@ -24,15 +24,22 @@ export type PublishRequest = {
 export interface ContentService {
   update(draft: Draft): Promise<Draft>
 }
+export type DescriptionAction = 'generate' | 'refine'
+export type WritingStyle = 'normal' | 'human'
+export type DescriptionRequest = {
+  draft: Draft
+  platform: Platform
+  action?: DescriptionAction
+  style?: WritingStyle
+}
+export type HelpMessage = { role: 'user' | 'assistant'; text: string }
+
 export interface AIService {
   generate(input: GenerateRequest): Promise<Partial<Record<Platform, Version>>>
-  generateDescription(input: {
-    draft: Draft
-    platform: Platform
-  }): Promise<{ description: string }>
+  generateDescription(input: DescriptionRequest): Promise<{ description: string }>
 }
 export interface HelpService {
-  ask(message: string): Promise<{ answer: string }>
+  ask(message: string, history?: HelpMessage[]): Promise<{ answer: string }>
 }
 export interface PlatformService {
   list(): Promise<Account[]>

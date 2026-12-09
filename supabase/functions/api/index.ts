@@ -1,6 +1,6 @@
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
 import { requireUser, admin } from '../_shared/supabase.ts'
-import { answerHelp, generateDescription } from '../_shared/groq.ts'
+import { ai } from '../_shared/ai-service.ts'
 import { connectWordPress } from '../_shared/wordpress.ts'
 import { processDueJobs, toPublication } from '../_shared/publishing.ts'
 
@@ -218,14 +218,11 @@ async function handle(userId: string, method: string, path: string, body: Record
     return { id: data.id, connected: false }
   }
   if (method === 'POST' && path === '/ai/description') {
-    assert(body.draft && typeof body.draft === 'object', 'Draft is required.')
-    assert(typeof body.platform === 'string', 'Select a platform.')
-    const description = await generateDescription(userId, body.platform, body.draft as Record<string, unknown>)
-    return { description }
+    return { description: await ai.generateDescription(userId, body) }
   }
   if (method === 'POST' && path === '/help') {
     assert(typeof body.message === 'string', 'Enter a question.')
-    return { answer: await answerHelp(userId, body.message) }
+    return { answer: await ai.answerHelp(userId, body.message, body.history) }
   }
   if (method === 'POST' && path === '/approval') return recordApproval(userId, body)
   if (method === 'POST' && path === '/publishing') return createBatch(userId, body, false)
@@ -318,11 +315,12 @@ Deno.serve(async (request) => {
     return jsonResponse(result, 200, origin)
   } catch (error) {
     const status = Number((error as { status?: number }).status) || 500
-    const message = error instanceof Error ? error.message : 'Request failed.'
-    const headers = Number.isFinite(Number((error as { retryAfter?: string }).retryAfter))
-      ? { 'Retry-After': String((error as { retryAfter?: string }).retryAfter) }
+    const message = status !== 500 && error instanceof Error ? error.message : 'Request failed.'
+    const retryAfter = (error as { retryAfter?: number }).retryAfter
+    const headers: Record<string, string> = typeof retryAfter === 'number' && Number.isFinite(retryAfter)
+      ? { 'Retry-After': String(retryAfter) }
       : {}
-    if (status >= 500) console.error('ContentStudio API error:', message)
+    if (status >= 500) console.error('ContentStudio API error:', status)
     return jsonResponse({ error: message }, status, origin, headers)
   }
 })

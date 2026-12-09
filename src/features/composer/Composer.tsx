@@ -34,6 +34,7 @@ import {
 import { ReadinessPanel } from '@/features/readiness/ReadinessPanel'
 import { useResource } from '@/hooks/useResource'
 import { repository, services } from '@/services'
+import { descriptionField } from '@/services/ai/description'
 import { notify, notifyError } from '@/stores/notifications'
 import { useDeveloper } from '@/stores/developer'
 import { useWorkspace } from '@/stores/workspace'
@@ -47,6 +48,7 @@ import {
 } from '@/types/content'
 import { exportText } from '@/utils/content'
 import { GenerationSettings } from './GenerationSettings'
+import { DescriptionControls } from './DescriptionControls'
 
 type GenerationChange = {
   before: Draft['versions']
@@ -358,22 +360,6 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
                   <Sparkles size={16} />
                   {busy === 'generation' ? 'Generating…' : 'Generate content'}
                 </Button>
-                <Button
-                  variant="outline"
-                  disabled={!draft.idea.trim()}
-                  onClick={() =>
-                    void run('description', async () => {
-                      const result = await services.ai.generateDescription({ draft, platform: active })
-                      changeVersion(active, {
-                        [active === 'blog' ? 'description' : 'body']: result.description,
-                      })
-                      notify('Description generated. Edit it before publishing.')
-                    })
-                  }
-                >
-                  <Sparkles size={16} />
-                  {busy === 'description' ? 'Generating…' : 'Generate Description'}
-                </Button>
                 {!!previous.length && (
                   <Button variant="outline" onClick={undo}>
                     <RotateCcw size={15} /> Undo generation
@@ -409,6 +395,13 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
                   version={version}
                   onChange={(patch) => changeVersion(active, patch)}
                   limit={linkedinLimit}
+                  descriptionControls={flags.intelligence && (
+                    <DescriptionControls
+                      draft={draft}
+                      platform={active}
+                      apply={(description) => changeVersion(active, { [descriptionField(active)]: description })}
+                    />
+                  )}
                 />
                 <div className="actions editor-actions">
                   {flags.intelligence && (

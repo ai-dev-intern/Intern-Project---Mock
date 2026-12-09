@@ -35,7 +35,6 @@ import { Dialog } from '@/components/ui/dialog'
 import { Toasts } from '@/components/shared/ui'
 import { useAuth } from '@/app/AuthContext'
 import { auth } from '@/services/auth'
-import HelpWidget from '@/features/help/HelpWidget'
 import { notifyError } from '@/stores/notifications'
 
 const groups = [
@@ -324,7 +323,6 @@ export default function AppLayout() {
           <LogOut size={17} />
         </Button>
       )}
-      <HelpWidget />
     </div>
   )
 }

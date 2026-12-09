@@ -8,6 +8,7 @@ import { services } from '@/services'
 import { config } from './config'
 import ProtectedWorkspace from '@/features/auth/ProtectedWorkspace'
 import SignIn from '@/features/auth/SignIn'
+import HelpWidget from '@/features/help/HelpWidget'
 
 const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
 const Composer = lazy(() => import('@/features/composer/Composer'))
@@ -52,35 +53,42 @@ export default function AppRouter() {
   return (
     <AuthProvider>
       <Router>
-        <Suspense
-          fallback={
-            <div className="main-content">
-              <ResourceStatus loading error="" refresh={() => undefined} />
-            </div>
-          }
-        >
-          <Routes>
-            <Route path="/sign-in" element={<SignIn />} />
-            <Route path="/auth/callback" element={<SignIn />} />
-            <Route element={<ProtectedWorkspace />}>
-              <Route element={<AppLayout />}>
-                <Route index element={<Dashboard />} />
-                <Route path="create" element={<Composer />} />
-                <Route path="studio" element={<Studio />} />
-                <Route path="drafts" element={<Drafts />} />
-                {scheduling && <Route path="calendar" element={<Calendar />} />}
-                <Route path="history" element={<History />} />
-                <Route path="integrations" element={<Integrations />} />
-                <Route path="ideas" element={<Ideas />} />
-                <Route path="analytics" element={<Analytics />} />
-                <Route path="settings" element={<Settings />} />
-                {Developer && config.devtools && <Route path="developer" element={<Developer />} />}
-                <Route path="*" element={<NotFound />} />
-              </Route>
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <div className="application-frame">
+          <div className="application-content">
+            <Suspense
+              fallback={
+                <div className="main-content">
+                  <ResourceStatus loading error="" refresh={() => undefined} />
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/sign-in" element={<SignIn />} />
+                <Route path="/auth/callback" element={<SignIn />} />
+                <Route element={<ProtectedWorkspace />}>
+                  <Route element={<AppLayout />}>
+                    <Route index element={<Dashboard />} />
+                    <Route path="create" element={<Composer />} />
+                    <Route path="studio" element={<Studio />} />
+                    <Route path="drafts" element={<Drafts />} />
+                    {scheduling && <Route path="calendar" element={<Calendar />} />}
+                    <Route path="history" element={<History />} />
+                    <Route path="integrations" element={<Integrations />} />
+                    <Route path="ideas" element={<Ideas />} />
+                    <Route path="analytics" element={<Analytics />} />
+                    <Route path="settings" element={<Settings />} />
+                    {Developer && config.devtools && (
+                      <Route path="developer" element={<Developer />} />
+                    )}
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </div>
+          <HelpWidget />
+        </div>
       </Router>
     </AuthProvider>
   )

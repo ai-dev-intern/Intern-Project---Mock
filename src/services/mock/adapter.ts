@@ -1,5 +1,6 @@
 import { ServiceError, type PublishRequest, type Services } from '@/services/api/contracts'
 import { generateVersions } from '@/services/ai/generate'
+import { descriptionTemplate } from '@/services/ai/description'
 import { assess } from '@/services/publishing/readiness'
 import { transition } from '@/services/publishing/transitions'
 import { getHelpAnswer } from '@/features/help/faq'
@@ -153,17 +154,15 @@ export function createMockAdapter(
             throw new ServiceError(400, 'Enter an idea and select a platform.')
           return generateVersions(input)
         }),
-      generateDescription: ({ draft, platform }) =>
-        request('POST', '/ai/description', { platform }, () => {
-          if (!draft.idea.trim()) throw new ServiceError(400, 'Enter an idea first.')
-          const description = draft.idea.trim().replace(/\s+/g, ' ').slice(0, 155)
-          return { description }
-        }),
+      generateDescription: (input) =>
+        request('POST', '/ai/description', { platform: input.platform, action: input.action }, () => ({
+          description: descriptionTemplate(input),
+        })),
     },
     help: {
-      ask: (message) =>
-        request('POST', '/help', { message }, () => ({
-          answer: getHelpAnswer(message),
+      ask: (message, history) =>
+        request('POST', '/help', undefined, () => ({
+          answer: getHelpAnswer(message, history),
         })),
     },
     platforms: {

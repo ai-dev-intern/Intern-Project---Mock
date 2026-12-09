@@ -15,10 +15,10 @@ By default, the app uses demonstration data, deterministic template generation, 
 
 ## Run the hosted stack locally
 
-1. Copy `.env.example` to `.env.local` and set `VITE_ENABLE_MOCK_API=false`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`. These are public frontend settings; never put service-role keys, Groq keys, or WordPress passwords in Vite variables.
+1. Copy `.env.example` to `.env.local` and set `VITE_ENABLE_MOCK_API=false`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`. These are public frontend settings. Keep service-role keys, AI provider keys, and WordPress passwords in server configuration.
 2. Install and start the Supabase CLI local stack (`supabase start`), then run `supabase db reset` to apply migrations. Run the database policy/quota tests with `supabase test db`.
 3. Configure GitHub OAuth in the Supabase dashboard or local Auth config. Set the GitHub OAuth callback to `https://<project-ref>.supabase.co/auth/v1/callback`; add `http://localhost:5173/auth/callback` and your hosted `/auth/callback` URL to Supabase Auth redirect URLs.
-4. Create an ignored `.env.supabase` file containing local-only `GROQ_API_KEY`, `APP_ORIGIN=http://localhost:5173`, `WORDPRESS_ALLOWED_HOSTS`, and `WORKER_SECRET` values. Serve functions with `supabase functions serve --env-file .env.supabase`.
+4. Create an ignored `.env.supabase` file with the local Edge Function settings below, including `GROQ_API_KEY`, `GEMINI_API_KEY`, and `APP_ORIGIN=http://localhost:5173`. Serve functions with `supabase functions serve --env-file .env.supabase`.
 5. Run `npm run dev`, sign in through GitHub, and use the protected workspace.
 
 Hosted mode does not silently fall back to mock persistence. If Supabase is unavailable, the UI reports an error.
@@ -26,8 +26,8 @@ Hosted mode does not silently fall back to mock persistence. If Supabase is unav
 ## Features and limits
 
 - Drafts, connected account records, jobs, publication history, and usage records are scoped to the authenticated user with Postgres RLS. Server routes also scope and verify every user-owned record.
-- Description generation and the FAQ help assistant use Groq `openai/gpt-oss-20b`. Limits are enforced by database RPCs: 3 descriptions and 5 help messages per user per UTC day, and 150,000 reserved/actual tokens across the app per UTC day.
-- Groq prompts and outputs are bounded. The help bot uses only the project FAQ; it cannot access or change drafts or publish.
+- Create Post lets you generate or refine a selected platform's description in Normal or Human style. Edit the resulting suggestion and apply it when ready. The **Use template** action works without provider access.
+- The Help mascot shows a greeting to visitors. Hosted answers require sign-in and are grounded in the project FAQ. Up to 40 messages remain in browser storage for the signed-in account on that browser. Clear chat deletes that history. At most four prior messages are sent with a new question.
 - Every destination requires the existing explicit approval step. Publication limits are 3 destination posts per UTC day and 30 per UTC month; scheduled items count on their intended UTC date and retries reuse their original reservation.
 - WordPress is the only live publisher in this MVP. Connect only a site you are authorized to test, using a WordPress application password. LinkedIn and Reddit results are visibly marked as simulated until their live provider access is configured.
 - The default and CI publishing tests use the mock provider. Ambiguous WordPress outcomes are marked **Uncertain** and are not automatically retried; verify the test site before taking further action.
@@ -37,7 +37,8 @@ Hosted mode does not silently fall back to mock persistence. If Supabase is unav
 Set hosted Edge Function secrets with `supabase secrets set` (never use a `VITE_` name). For PowerShell, provide each `NAME=value` as a separate argument:
 
 ```sh
-supabase secrets set GROQ_API_KEY=... APP_ORIGIN=https://your-pages-domain.example WORDPRESS_ALLOWED_HOSTS=authorized-test.example WORKER_SECRET=...
+supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... GROQ_MODEL=openai/gpt-oss-20b GEMINI_MODEL=gemini-3.5-flash-lite
+supabase secrets set APP_ORIGIN=https://your-pages-domain.example WORDPRESS_ALLOWED_HOSTS=authorized-test.example WORKER_SECRET=...
 ```
 
 Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` inside Edge Functions. Do not copy the service-role key into the frontend or `.env.local`. `APP_ORIGIN` accepts comma-separated exact frontend origins (for example, production and a controlled preview origin). `WORDPRESS_ALLOWED_HOSTS` is a comma-separated exact hostname allowlist, required to prevent the connector from becoming an arbitrary URL fetcher. Application passwords are sent only to the API function and held in the server-only `provider_credentials` table. Disconnecting an account removes its saved credential.
@@ -46,8 +47,16 @@ Required account setup:
 
 - A Supabase project on a plan with Auth, Postgres, Edge Functions, and Cron/`pg_cron` + `pg_net` enabled.
 - A GitHub OAuth app configured in Supabase Auth. The OAuth app callback is `https://<project-ref>.supabase.co/auth/v1/callback`; the Supabase redirect allowlist must include the final Cloudflare Pages URL and local callback.
-- A Groq API key and available model access for `openai/gpt-oss-20b`. AI features return a clear service error if the key is not configured.
+- Groq and Gemini API keys with access to the configured text models. The defaults are [Groq GPT-OSS 20B](https://console.groq.com/docs/models) and [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite).
 - For a live smoke test only, an HTTPS WordPress test site, an authorized user with an application password and post-creation permission, and its hostname in the server allowlist. No live LinkedIn/Reddit credentials are assumed.
+
+### AI fallback and usage limits
+
+Description generation, refinement, and FAQ replies share a single Edge Function service. Groq is primary. On a retryable failure such as a timeout, 429, or 5xx, the service sends the same prompt to Gemini. Supabase stores the Groq cooldown across API instances. It uses the provider's `Retry-After` when present and 30 seconds otherwise. After the cooldown, a single request probes Groq while other requests continue to use Gemini. A successful probe restores Groq as primary.
+
+Each provider gets up to eight seconds per attempt, with bounded prompt and response sizes. A fallback uses one ContentStudio request. The existing quotas remain three description requests and five Help requests per user per UTC day, plus 150,000 tokens app-wide per UTC day. The app reserves enough of that budget for both attempts and reconciles it when the request finishes. Provider request counts and token usage have separate daily budgets. Set `GROQ_DAILY_REQUEST_LIMIT`, `GROQ_DAILY_TOKEN_LIMIT`, `GEMINI_DAILY_REQUEST_LIMIT`, and `GEMINI_DAILY_TOKEN_LIMIT` as server-side overrides. Each provider defaults to 1,000 attempts and 150,000 tokens per UTC day. Attempts without a confirmed token count are tracked separately using the reservation estimate when usage is uncertain.
+
+Invalid inputs, session errors, and exhausted ContentStudio quotas are handled before switching providers. If the available providers fail, the app shows a retry message and keeps the editor or chat input. The service doesn't log prompts, responses, or API keys.
 
 ## Enable scheduled processing
 
@@ -104,6 +113,6 @@ npm test
 npm run build
 ```
 
-Run SQL policy and quota tests against the local Supabase database with `supabase test db`. Run browser workflows with `npx playwright install chromium` once, then `npm run test:e2e`. A live WordPress smoke test is intentionally opt-in and requires the authorized test account described above.
+Run SQL policy, quota, and circuit-breaker tests against the local Supabase database with `supabase test db`. Run browser workflows with `npx playwright install chromium` once, then `npm run test:e2e`. The provider and hosted browser tests use mocked responses. A live provider or WordPress smoke test requires the relevant credentials described above.
 
 See [API contracts](API_CONTRACTS.md), [architecture](ARCHITECTURE.md), and [developer setup](DEVELOPER_SETUP.md) for existing project details.
