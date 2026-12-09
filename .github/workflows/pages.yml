@@ -22,16 +22,14 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Configure GitHub Pages
-        id: pages
         uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run lint
       - run: npm test
       - name: Build the Pages site
         env:
-          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_ENABLE_MOCK_API: 'true'
-        run: npm run build -- --mode github-pages --base "${PAGES_BASE_PATH%/}/"
+        run: npm run build -- --mode github-pages
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
