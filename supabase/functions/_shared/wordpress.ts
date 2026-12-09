@@ -1,25 +1,5 @@
 import { admin } from './supabase.ts'
-
-function isAllowedSite(siteUrl: string) {
-  let url: URL
-  try {
-    url = new URL(siteUrl)
-  } catch {
-    return false
-  }
-  const allowedHosts = (Deno.env.get('WORDPRESS_ALLOWED_HOSTS') ?? '')
-    .split(',')
-    .map((host) => host.trim().toLowerCase())
-    .filter(Boolean)
-  return (
-    url.protocol === 'https:' &&
-    !url.username &&
-    !url.password &&
-    !url.search &&
-    !url.hash &&
-    allowedHosts.includes(url.hostname.toLowerCase())
-  )
-}
+import { isApprovedWordPressHost, parseWordPressSite } from './wordpress-approvals.ts'
 
 export async function connectWordPress(
   userId: string,
@@ -27,9 +7,9 @@ export async function connectWordPress(
   username: string,
   applicationPassword: string,
 ) {
-  const normalized = siteUrl.replace(/\/+$/, '')
-  if (!isAllowedSite(normalized))
-    throw Object.assign(new Error('Use an HTTPS site hostname configured in WORDPRESS_ALLOWED_HOSTS.'), { status: 400 })
+  const { hostname, siteUrl: normalized } = parseWordPressSite(siteUrl)
+  if (!await isApprovedWordPressHost(hostname))
+    throw Object.assign(new Error('Request approval for this WordPress site before connecting.'), { status: 403 })
   if (username.length > 200 || applicationPassword.length < 8 || applicationPassword.length > 200)
     throw Object.assign(new Error('Enter a valid WordPress username and application password.'), { status: 400 })
   const response = await fetch(`${normalized}/wp-json/wp/v2/users/me?context=edit`, {
@@ -41,6 +21,8 @@ export async function connectWordPress(
   })
   if (!response.ok) throw Object.assign(new Error('WordPress could not verify these credentials.'), { status: 400 })
   const user = await response.json()
+  if (user.capabilities?.publish_posts !== true)
+    throw Object.assign(new Error('This WordPress account needs permission to publish posts.'), { status: 403 })
   const { data: account, error } = await admin
     .from('connected_accounts')
     .upsert(
@@ -48,7 +30,7 @@ export async function connectWordPress(
         user_id: userId,
         platform: 'wordpress',
         name: typeof user.name === 'string' ? user.name.slice(0, 200) : username,
-        detail: new URL(normalized).hostname,
+      detail: hostname,
         site_url: normalized,
         connected: true,
         updated_at: new Date().toISOString(),
@@ -75,11 +57,12 @@ export async function publishWordPress(
   idempotencyKey: string,
 ) {
   const [{ data: account }, { data: vault }] = await Promise.all([
-    admin.from('connected_accounts').select('site_url').eq('id', accountId).eq('user_id', userId).single(),
+    admin.from('connected_accounts').select('site_url').eq('id', accountId).eq('user_id', userId).eq('connected', true).single(),
     admin.from('provider_credentials').select('credentials').eq('account_id', accountId).eq('user_id', userId).single(),
   ])
   if (!account?.site_url || !vault?.credentials) throw Object.assign(new Error('Reconnect the WordPress account.'), { status: 400 })
-  if (!isAllowedSite(account.site_url)) throw Object.assign(new Error('WordPress hostname is not on the server allowlist.'), { status: 400 })
+  if (!await isApprovedWordPressHost(parseWordPressSite(account.site_url).hostname))
+    return { status: 'failed' as const, error: 'WordPress site approval was removed.' }
   const credential = vault.credentials as { username?: string; application_password?: string }
   const version = (content.version && typeof content.version === 'object' ? content.version : content) as Record<string, unknown>
   const title = String(version.title ?? content.title ?? 'Untitled post').slice(0, 200)

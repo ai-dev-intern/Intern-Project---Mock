@@ -41,9 +41,17 @@ export interface AIService {
 export interface HelpService {
   ask(message: string, history?: HelpMessage[]): Promise<{ answer: string }>
 }
+export type WordPressSiteApproval = {
+  hostname: string
+  status: 'pending' | 'approved' | 'rejected' | 'revoked'
+}
+export type WordPressReviewDecision = Exclude<WordPressSiteApproval['status'], 'pending'>
 export interface PlatformService {
   list(): Promise<Account[]>
   connect(id: string): Promise<Account>
+  requestWordPressSite(siteUrl: string): Promise<WordPressSiteApproval & { siteUrl: string }>
+  listWordPressReviews(): Promise<{ canReview: boolean; sites: WordPressSiteApproval[] }>
+  reviewWordPressSite(site: WordPressSiteApproval, status: WordPressReviewDecision): Promise<WordPressSiteApproval>
   connectWordPress(input: {
     siteUrl: string
     username: string

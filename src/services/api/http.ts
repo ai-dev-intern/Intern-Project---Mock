@@ -46,6 +46,9 @@ export function createGatewayAdapter(base: string, anonKey: string): Services {
     platforms: {
       list: () => request('GET', '/platforms'),
       connect: (id) => request('POST', byId('/platforms', id) + '/connect'),
+      requestWordPressSite: (siteUrl) => request('POST', '/platforms/wordpress/site-requests', { siteUrl }),
+      listWordPressReviews: () => request('GET', '/platforms/wordpress/site-reviews'),
+      reviewWordPressSite: (site, status) => request('POST', '/platforms/wordpress/site-reviews', { hostname: site.hostname, expectedStatus: site.status, status }),
       connectWordPress: (input) => request('POST', '/platforms/wordpress', input),
       disconnect: (id) => request('DELETE', byId('/platforms', id) + '/connection'),
     },

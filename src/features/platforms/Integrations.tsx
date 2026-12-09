@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Plug, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -16,14 +16,12 @@ import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
 import type { Account } from '@/types/content'
+import WordPressConnection from './WordPressConnection'
 
 export default function Integrations() {
   const resource = useResource(services.platforms.list)
   const [confirm, setConfirm] = useState<Account>()
   const [busy, setBusy] = useState('')
-  const [siteUrl, setSiteUrl] = useState('')
-  const [username, setUsername] = useState('')
-  const [applicationPassword, setApplicationPassword] = useState('')
   async function change(account: Account) {
     setBusy(account.id)
     try {
@@ -32,20 +30,6 @@ export default function Integrations() {
         : services.platforms.connect(account.id))
       notify(account.connected ? 'Account disconnected.' : 'Account connected.')
       setConfirm(undefined)
-      await resource.refresh()
-    } catch (error) {
-      notifyError(error)
-    } finally {
-      setBusy('')
-    }
-  }
-  async function connectWordPress(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy('wordpress')
-    try {
-      await services.platforms.connectWordPress({ siteUrl, username, applicationPassword })
-      setApplicationPassword('')
-      notify('WordPress test site connected.')
       await resource.refresh()
     } catch (error) {
       notifyError(error)
@@ -105,55 +89,7 @@ export default function Integrations() {
           </Card>
         ))}
       </div>
-      {!config.mock && (
-        <Card>
-          <CardHead
-            title="Connect a WordPress test site"
-            description="Credentials are sent over HTTPS and stored only in the server-side credential vault."
-          />
-          <p className="muted">
-            LinkedIn and Reddit remain previews until live app access is configured. Only connect
-            a WordPress site you are authorized to use for testing.
-          </p>
-          <form
-            className="form-stack wordpress-connect"
-            onSubmit={(event) => void connectWordPress(event)}
-          >
-            <label className="field">
-              Test site URL
-              <input
-                type="url"
-                required
-                value={siteUrl}
-                onChange={(event) => setSiteUrl(event.target.value)}
-                placeholder="https://your-authorized-test-site.example"
-              />
-            </label>
-            <label className="field">
-              WordPress username
-              <input
-                autoComplete="username"
-                required
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-              />
-            </label>
-            <label className="field">
-              Application password
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                value={applicationPassword}
-                onChange={(event) => setApplicationPassword(event.target.value)}
-              />
-            </label>
-            <Button disabled={!!busy}>
-              <Plug size={16} /> {busy === 'wordpress' ? 'Verifying…' : 'Connect test site'}
-            </Button>
-          </form>
-        </Card>
-      )}
+      {!config.mock && <WordPressConnection onConnect={resource.refresh} />}
       {resource.data?.length === 0 && (
         <Card>
           <Empty

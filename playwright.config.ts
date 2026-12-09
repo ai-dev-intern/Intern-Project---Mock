@@ -5,7 +5,7 @@ const url = 'http://127.0.0.1:' + port
 const hostedPort = port + 1
 const hostedUrl = 'http://127.0.0.1:' + hostedPort
 const devCommand = 'npm run dev -- --host 127.0.0.1 --strictPort --port '
-const hostedTests = '**/hosted-help.spec.ts'
+const hostedTests = '**/hosted-*.spec.ts'
 export default defineConfig({
   testDir: './e2e',
   reporter: 'list',

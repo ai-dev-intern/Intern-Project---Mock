@@ -2,6 +2,7 @@ import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
 import { requireUser, admin } from '../_shared/supabase.ts'
 import { ai } from '../_shared/ai-service.ts'
 import { connectWordPress } from '../_shared/wordpress.ts'
+import { listWordPressReviews, requestWordPressSite, reviewWordPressSite } from '../_shared/wordpress-approvals.ts'
 import { processDueJobs, toPublication } from '../_shared/publishing.ts'
 
 function assert(ok: unknown, message: string, status = 400): asserts ok {
@@ -204,6 +205,16 @@ async function handle(userId: string, method: string, path: string, body: Record
     return saveDraft(userId, duplicate)
   }
   if (method === 'GET' && path === '/platforms') return listAccounts(userId)
+  if (method === 'POST' && path === '/platforms/wordpress/site-requests') {
+    assert(typeof body.siteUrl === 'string', 'Enter a WordPress site URL.')
+    return requestWordPressSite(userId, body.siteUrl)
+  }
+  if (method === 'GET' && path === '/platforms/wordpress/site-reviews') return listWordPressReviews(userId)
+  if (method === 'POST' && path === '/platforms/wordpress/site-reviews') {
+    const { hostname, expectedStatus, status } = body
+    assert(typeof hostname === 'string' && typeof expectedStatus === 'string' && (status === 'approved' || status === 'rejected' || status === 'revoked'), 'Enter a valid review decision.')
+    return reviewWordPressSite(userId, hostname, expectedStatus, status)
+  }
   if (method === 'POST' && path === '/platforms/wordpress') {
     assert(typeof body.siteUrl === 'string' && typeof body.username === 'string' && typeof body.applicationPassword === 'string', 'Enter WordPress connection details.')
     return connectWordPress(userId, body.siteUrl, body.username, body.applicationPassword)

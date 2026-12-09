@@ -41,14 +41,21 @@ supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... GROQ_MODEL=openai/gpt-o
 supabase secrets set APP_ORIGIN=https://your-pages-domain.example WORDPRESS_ALLOWED_HOSTS=authorized-test.example WORKER_SECRET=...
 ```
 
-Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` inside Edge Functions. Do not copy the service-role key into the frontend or `.env.local`. `APP_ORIGIN` accepts comma-separated exact frontend origins (for example, production and a controlled preview origin). `WORDPRESS_ALLOWED_HOSTS` is a comma-separated exact hostname allowlist, required to prevent the connector from becoming an arbitrary URL fetcher. Application passwords are sent only to the API function and held in the server-only `provider_credentials` table. Disconnecting an account removes its saved credential.
+Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` inside Edge Functions. Do not copy the service-role key into the frontend or `.env.local`. `APP_ORIGIN` accepts comma-separated exact frontend origins (for example, production and a controlled preview origin). `WORDPRESS_ALLOWED_HOSTS` is an optional comma-separated list of previously approved exact hostnames. New approvals can be managed in ContentStudio. Application passwords are sent only to the API function and held in the server-only `provider_credentials` table. Disconnecting an account removes its saved credential.
 
 Required account setup:
 
 - A Supabase project on a plan with Auth, Postgres, Edge Functions, and Cron/`pg_cron` + `pg_net` enabled.
 - A GitHub OAuth app configured in Supabase Auth. The OAuth app callback is `https://<project-ref>.supabase.co/auth/v1/callback`; the Supabase redirect allowlist must include the final Cloudflare Pages URL and local callback.
 - Groq and Gemini API keys with access to the configured text models. The defaults are [Groq GPT-OSS 20B](https://console.groq.com/docs/models) and [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite).
-- For a live smoke test only, an HTTPS WordPress test site, an authorized user with an application password and post-creation permission, and its hostname in the server allowlist. No live LinkedIn/Reddit credentials are assumed.
+- For live WordPress publishing, an HTTPS WordPress site, a user authorized to publish with an application password, and approval for the site's hostname. LinkedIn and Reddit remain previews.
+
+### Approve WordPress sites in ContentStudio
+
+1. In Supabase **Authentication → Users**, copy the UUID of each trusted ContentStudio reviewer. Set `WORDPRESS_APPROVAL_ADMIN_IDS` as an Edge Function secret with those UUIDs separated by commas. Reviewers sign in normally with those same accounts.
+2. In ContentStudio **Connected Platforms**, enter a WordPress site URL and select **Check site or request approval**. A new hostname becomes pending. The request needs no WordPress credentials and makes no outbound request to the site.
+3. A reviewer opens **WordPress site approvals**, verifies the hostname belongs to an authorized public site, and approves it. The approval applies to all accounts on that hostname. The requester selects **Check approval again**, then enters their own WordPress username and Application Password.
+4. Use **Revoke** to stop future publishing to that hostname. The worker rechecks approval before sending each post. Existing `WORDPRESS_ALLOWED_HOSTS` entries continue to work, and an explicit dashboard review decision takes precedence over an environment entry.
 
 ### AI fallback and usage limits
 

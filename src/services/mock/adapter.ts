@@ -169,6 +169,13 @@ export function createMockAdapter(
       list: () => request('GET', '/platforms', null, () => repo.read().accounts),
       connect: (id) =>
         request('POST', '/platforms/:id/connect', { id }, () => setAccount(id, true)),
+      listWordPressReviews: async () => ({ canReview: false, sites: [] }),
+      requestWordPressSite: async () => {
+        throw new ServiceError(400, 'Site approvals are available in the hosted workspace.')
+      },
+      reviewWordPressSite: async () => {
+        throw new ServiceError(400, 'Site approvals are available in the hosted workspace.')
+      },
       connectWordPress: () =>
         request('POST', '/platforms/wordpress', null, () => {
           const account = repo.read().accounts.find((item) => item.platform === 'blog')
