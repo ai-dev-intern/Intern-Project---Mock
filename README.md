@@ -88,6 +88,10 @@ select cron.schedule(
 
 Deploy both functions before enabling the schedule. The worker secret is only in Edge Function secrets and Vault; never place it in a frontend variable or expose the worker URL from the UI.
 
+## Deploy the demo to GitHub Pages
+
+The GitHub Pages workflow publishes the public demo on pushes to `main`. Set the repository's Pages source to **GitHub Actions**. The build uses relative assets, hash routes such as `/#/create`, and mock services for descriptions, the Help mascot, and publishing. It requires no live API credentials.
+
 ## Deploy to Cloudflare Pages
 
 1. Create a Cloudflare Pages project connected to this repository. Use build command `npm run build` and output directory `dist`.
