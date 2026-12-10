@@ -52,6 +52,9 @@ export function DescriptionControls({
 
   return (
     <section className="description-controls" aria-label="Description controls">
+      {platform === 'blog' && (
+        <p className="muted">This suggestion fills the blog excerpt. Write or edit the post in the Article body field.</p>
+      )}
       <div className="description-options">
         <fieldset disabled={busy}>
           <legend>Description action</legend>

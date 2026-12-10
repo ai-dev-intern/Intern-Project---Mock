@@ -1,5 +1,6 @@
 import { admin } from './supabase.ts'
 import { isApprovedWordPressHost, parseWordPressSite } from './wordpress-approvals.ts'
+import { renderWordPressContent } from './wordpress-content.ts'
 
 export async function connectWordPress(
   userId: string,
@@ -66,10 +67,7 @@ export async function publishWordPress(
   const credential = vault.credentials as { username?: string; application_password?: string }
   const version = (content.version && typeof content.version === 'object' ? content.version : content) as Record<string, unknown>
   const title = String(version.title ?? content.title ?? 'Untitled post').slice(0, 200)
-  const body = [
-    version.intro,
-    version.body,
-  ].filter((part) => typeof part === 'string' && part.trim()).join('\n\n')
+  const body = renderWordPressContent(version)
   try {
     const response = await fetch(`${account.site_url}/wp-json/wp/v2/posts`, {
       method: 'POST',

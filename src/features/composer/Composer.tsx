@@ -321,7 +321,7 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
         <Card className="composer-editor">
           <CardHead
             title="Content editor"
-            description="Start with an idea, then edit each platform version."
+            description="Add the facts and points you want to cover. Generate content arranges those notes into template drafts you can edit."
           >
             <span className="sync-state" role="status">
               {sync === 'Saved' ? <Check size={14} /> : <FileText size={14} />}
