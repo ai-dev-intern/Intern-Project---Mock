@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   Badge,
@@ -44,11 +43,7 @@ export default function Calendar() {
       <PageHeader
         title="Content Calendar"
         description="Review upcoming posts in your local timezone."
-      >
-        <Button asChild>
-          <Link to="/create">Create post</Link>
-        </Button>
-      </PageHeader>
+      />
       <ResourceStatus {...resource} />
       <div className="dashboard-charts calendar-grid">
         <Card>
