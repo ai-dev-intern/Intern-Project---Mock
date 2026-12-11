@@ -139,11 +139,7 @@ export default function Dashboard() {
         </div>
         <div className="welcome-content">
           <h2>Welcome back, {greetingName}.</h2>
-          <p>
-            {session?.workspaceRole === 'developer'
-              ? 'Turn project updates, technical lessons, and releases into posts.'
-              : 'Turn one idea into content for LinkedIn, Reddit, and your blog.'}
-          </p>
+          <p>Turn one idea into content for your publishing channels.</p>
           <div className="actions">
             <Button asChild>
               <Link to="/create">

@@ -1,5 +1,4 @@
-import { ArrowUpRight, Facebook, Instagram, ListTodo, Youtube } from 'lucide-react'
-import { Link } from 'react-router'
+import { ArrowUpRight, Facebook, Instagram, Youtube } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead, PageHeader } from '@/components/shared/ui'
 
@@ -27,19 +26,10 @@ const channels = [
   },
 ]
 
-export default function BusinessWorkspace({ connections = false }: { connections?: boolean }) {
+export default function BusinessIntegrations() {
   return (
     <div className="flow">
-      <PageHeader
-        title={connections ? 'Connected Platforms' : 'Business dashboard'}
-        description="Set up your social channels and plan your next posts."
-      >
-        <Button variant="outline" asChild>
-          <Link to="/to-do">
-            <ListTodo size={17} /> To-do List
-          </Link>
-        </Button>
-      </PageHeader>
+      <PageHeader title="Connected Platforms" description="Set up your business social channels." />
       <section className="flow" aria-labelledby="business-channels">
         <div className="card-head">
           <div>

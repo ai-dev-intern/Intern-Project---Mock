@@ -75,11 +75,13 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(page.getByRole('button', { name: 'Business owner', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Developer', exact: true }).click()
-  await expect(
-    page.getByText('Turn project updates, technical lessons, and releases into posts.'),
-  ).toBeVisible()
+  const dashboard = page.getByRole('heading', { name: 'Dashboard', exact: true })
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(dashboard).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(dashboard).toBeVisible()
+  const developerLinks = await navigation.getByRole('link').allTextContents()
+  expect(developerLinks).toContain('Create Post')
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await page
@@ -93,7 +95,11 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
   await expect(rolePrompt).toBeVisible()
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
+  await expect(dashboard).toBeVisible()
+  expect(await navigation.getByRole('link').allTextContents()).toEqual(developerLinks)
+  await expect(page.getByRole('region', { name: 'Social channels' })).toHaveCount(0)
+  await navigation.getByRole('link', { name: 'Connected Platforms', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Connected Platforms' })).toBeVisible()
   const channels = page.getByRole('region', { name: 'Social channels' })
   for (const name of ['Facebook', 'Instagram', 'YouTube Shorts']) {
     await expect(channels.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -101,11 +107,9 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   }
   await expect(channels.getByText('Setup required')).toHaveCount(3)
   await expect(page.getByText(/reddit|wordpress|\bblog\b/i)).toHaveCount(0)
-  await page.getByRole('link', { name: 'Connected Platforms', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Connected Platforms' })).toBeVisible()
-  await expect(channels.getByRole('heading', { name: 'YouTube Shorts' })).toBeVisible()
-  await page.goto('/create')
-  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Create Post', exact: true }).click()
+  await expect(page).toHaveURL(/\/create$/)
+  await expect(page.getByRole('heading', { name: 'Create Post', exact: true })).toBeVisible()
 })
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {
@@ -202,7 +206,7 @@ test('shows email account settings and completes password recovery', async ({ pa
   await page.getByLabel('Confirm new password').fill('new-contentstudio-password')
   await page.getByRole('button', { name: 'Save new password' }).click()
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
 
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Account & security' })).toBeVisible()

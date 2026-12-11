@@ -22,7 +22,6 @@ export default function Settings() {
   const workspace = useWorkspace()
   const { session } = useAuth()
   const user = session?.user
-  const business = session?.workspaceRole === 'business'
   const githubName = githubProfileName(user)
   const email = user?.email
   const emailVerified = Boolean(user?.email_confirmed_at)
@@ -172,74 +171,67 @@ export default function Settings() {
         </Card>
       )}
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
-      {!business && (
-        <Card className="settings-card">
-          <CardHead
-            title="Workspace preferences"
-            description="Settings are saved in this browser."
-          />
-          <form
-            className="form-stack"
-            onSubmit={handleSubmit((values) => {
-              workspace.update(values)
-              notify('Settings saved.')
-            })}
-          >
-            {!user && (
-              <Field label="Display name">
-                <input {...register('name')} aria-invalid={!!errors.name} />
-              </Field>
-            )}
-            <CardHead title="Publishing preferences" />
-            <Field label="LinkedIn character limit">
-              <input
-                type="number"
-                {...register('linkedinLimit', { valueAsNumber: true })}
-                aria-invalid={!!errors.linkedinLimit}
-              />
+      <Card className="settings-card">
+        <CardHead title="Workspace preferences" description="Settings are saved in this browser." />
+        <form
+          className="form-stack"
+          onSubmit={handleSubmit((values) => {
+            workspace.update(values)
+            notify('Settings saved.')
+          })}
+        >
+          {!user && (
+            <Field label="Display name">
+              <input {...register('name')} aria-invalid={!!errors.name} />
             </Field>
-            {consistency && (
-              <>
-                <Field label="Weekly publishing goal">
-                  <input
-                    type="number"
-                    {...register('goal', { valueAsNumber: true })}
-                    aria-invalid={!!errors.goal}
-                  />
-                </Field>
-                <Field
-                  label="Content reminder"
-                  hint="Shown with your publishing goal on the dashboard."
-                >
-                  <input {...register('reminder')} placeholder="e.g. Revisit drafts every Friday" />
-                </Field>
-              </>
-            )}
-            {Object.values(errors).map((error, index) => (
-              <small className="text-danger" role="alert" key={index}>
-                {error.message}
-              </small>
-            ))}
-            <div>
-              <Button type="submit">
-                <Save size={16} /> Save preferences
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
+          )}
+          <CardHead title="Publishing preferences" />
+          <Field label="LinkedIn character limit">
+            <input
+              type="number"
+              {...register('linkedinLimit', { valueAsNumber: true })}
+              aria-invalid={!!errors.linkedinLimit}
+            />
+          </Field>
+          {consistency && (
+            <>
+              <Field label="Weekly publishing goal">
+                <input
+                  type="number"
+                  {...register('goal', { valueAsNumber: true })}
+                  aria-invalid={!!errors.goal}
+                />
+              </Field>
+              <Field
+                label="Content reminder"
+                hint="Shown with your publishing goal on the dashboard."
+              >
+                <input {...register('reminder')} placeholder="e.g. Revisit drafts every Friday" />
+              </Field>
+            </>
+          )}
+          {Object.values(errors).map((error, index) => (
+            <small className="text-danger" role="alert" key={index}>
+              {error.message}
+            </small>
+          ))}
+          <div>
+            <Button type="submit">
+              <Save size={16} /> Save preferences
+            </Button>
+          </div>
+        </form>
+      </Card>
       <Card className="settings-card">
         <CardHead title="Keyboard shortcuts" />
         <div className="data-row">
           <span className="row-main">Search workspace</span>
           <kbd>Ctrl / Cmd + K</kbd>
         </div>
-        {!business && (
-          <div className="data-row">
-            <span className="row-main">Create a post</span>
-            <kbd>Alt / Option + Shift + N</kbd>
-          </div>
-        )}
+        <div className="data-row">
+          <span className="row-main">Create a post</span>
+          <kbd>Alt / Option + Shift + N</kbd>
+        </div>
       </Card>
     </div>
   )

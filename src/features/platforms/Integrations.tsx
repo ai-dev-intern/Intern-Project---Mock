@@ -11,14 +11,25 @@ import {
   Empty,
 } from '@/components/shared/ui'
 import { config } from '@/app/config'
+import { useAuth } from '@/app/AuthContext'
 import { platformInfo } from '@/constants/platforms'
 import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
 import type { Account } from '@/types/content'
+import BusinessIntegrations from './BusinessIntegrations'
 import WordPressConnection from './WordPressConnection'
 
 export default function Integrations() {
+  const { session } = useAuth()
+  return session?.workspaceRole === 'business' ? (
+    <BusinessIntegrations />
+  ) : (
+    <DeveloperIntegrations />
+  )
+}
+
+function DeveloperIntegrations() {
   const resource = useResource(services.platforms.list)
   const [confirm, setConfirm] = useState<Account>()
   const [busy, setBusy] = useState('')

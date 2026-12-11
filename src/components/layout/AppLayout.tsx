@@ -80,8 +80,6 @@ const groups = [
   },
 ]
 
-const businessPaths = new Set(['/', '/integrations', '/to-do', '/settings'])
-
 const footerLinks = [
   { path: '/about-us', label: 'About Us' },
   { path: '/contact-us', label: 'Contact Us' },
@@ -101,7 +99,6 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { session } = useAuth()
-  const business = session?.workspaceRole === 'business'
   async function confirmSignOut() {
     if (signingOut) return
     setSigningOut(true)
@@ -116,10 +113,10 @@ export default function AppLayout() {
   }
   const menu = groups.map((group) => ({
     ...group,
-    items: group.items.filter(({ path }) => {
-      if (business) return businessPaths.has(path) || footerLinks.some((link) => link.path === path)
-      return (path !== '/developer' || config.devtools) && (path !== '/calendar' || scheduling)
-    }),
+    items: group.items.filter(
+      ({ path }) =>
+        (path !== '/developer' || config.devtools) && (path !== '/calendar' || scheduling),
+    ),
   }))
   const entries = menu.flatMap((group) => group.items)
   const label = entries.find(({ path }) => path === pathname)?.label
@@ -146,7 +143,6 @@ export default function AppLayout() {
       }
       // Option can change the character reported by event.key on macOS.
       if (
-        !business &&
         event.altKey &&
         event.shiftKey &&
         !event.ctrlKey &&
@@ -159,7 +155,7 @@ export default function AppLayout() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [business, navigate])
+  }, [navigate])
   return (
     <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
       <a href="#main-content" className="skip-link">
@@ -272,19 +268,17 @@ export default function AppLayout() {
                 <Command size={11} /> K
               </kbd>
             </button>
-            {!business && (
-              <Button
-                size="icon"
-                variant="ghost"
-                title="Scheduled posts"
-                aria-label="Scheduled posts"
-                asChild
-              >
-                <Link to={scheduling ? '/calendar' : '/history'}>
-                  <Bell size={18} />
-                </Link>
-              </Button>
-            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Scheduled posts"
+              aria-label="Scheduled posts"
+              asChild
+            >
+              <Link to={scheduling ? '/calendar' : '/history'}>
+                <Bell size={18} />
+              </Link>
+            </Button>
             <Button
               size="icon"
               variant="ghost"
@@ -293,14 +287,12 @@ export default function AppLayout() {
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </Button>
-            {!business && (
-              <Button asChild className="top-create">
-                <Link to="/create" aria-label="New post">
-                  <Plus size={17} />
-                  <span>New post</span>
-                </Link>
-              </Button>
-            )}
+            <Button asChild className="top-create">
+              <Link to="/create" aria-label="New post">
+                <Plus size={17} />
+                <span>New post</span>
+              </Link>
+            </Button>
           </div>
         </header>
         <main id="main-content" className="main-content">
