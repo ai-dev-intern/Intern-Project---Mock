@@ -9,7 +9,6 @@ import {
   CalendarDays,
   CircleHelp,
   ChevronDown,
-  ChevronsUpDown,
   Command,
   FileText,
   History,
@@ -120,7 +119,7 @@ export default function AppLayout() {
     ),
   }))
   const entries = menu.flatMap((group) => group.items)
-  const label = entries.find(({ path }) => path === pathname)?.label ?? 'Workspace'
+  const label = entries.find(({ path }) => path === pathname)?.label
   const initials = name
     .trim()
     .split(/\s+/)
@@ -200,19 +199,6 @@ export default function AppLayout() {
             <X size={18} />
           </Button>
         </div>
-        <Link
-          to="/settings"
-          className="workspace-switch"
-          onClick={() => setMobileOpen(false)}
-          title="Personal workspace"
-        >
-          <span className="workspace-mark">C</span>
-          <span className="side-text">
-            <strong>Personal workspace</strong>
-            <small>Creator workspace</small>
-          </span>
-          <ChevronsUpDown className="side-text workspace-chevron" size={14} />
-        </Link>
         <nav aria-label="Main navigation" className="sidebar-nav">
           {menu.map((group) => (
             <div className="nav-group" key={group.name}>
@@ -267,9 +253,7 @@ export default function AppLayout() {
             >
               <Menu size={20} />
             </Button>
-            <span className="breadcrumb-parent">Workspace</span>
-            <span className="breadcrumb-divider">/</span>
-            <strong>{label}</strong>
+            {label && <strong>{label}</strong>}
           </div>
           <div className="top-actions">
             <button

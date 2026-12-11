@@ -603,7 +603,6 @@ kbd {
   gap: 6px;
   padding: 12px 0 8px;
 }
-.collapsed .workspace-switch,
 .collapsed .profile,
 .collapsed .sidebar-demo,
 .collapsed .sidebar-nav a {
@@ -640,21 +639,9 @@ kbd {
   background: var(--accent);
   color: var(--on-accent);
 }
-.workspace-switch {
-  min-height: 54px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 8px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  margin: 5px 1px 20px;
-}
-.workspace-switch:hover,
 .profile:hover {
   background: var(--surface-alt);
 }
-.workspace-mark,
 .avatar {
   width: 31px;
   height: 31px;
@@ -672,7 +659,6 @@ kbd {
   color: var(--purple-ink);
   font-size: 11px;
 }
-.workspace-switch strong,
 .profile strong {
   display: block;
   font-size: 12px;
@@ -680,14 +666,12 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.workspace-switch small,
 .profile small {
   color: var(--muted);
   font-size: 11px;
   display: block;
   white-space: nowrap;
 }
-.workspace-chevron,
 .profile-chevron {
   margin-left: auto;
   color: var(--muted);
@@ -794,9 +778,6 @@ kbd {
 }
 .top-crumb strong {
   color: var(--text);
-}
-.breadcrumb-divider {
-  color: var(--border-strong);
 }
 .search-button {
   display: flex;
@@ -1820,7 +1801,6 @@ select.compact-select {
     height: 66px;
     padding: 0 4px;
   }
-  .collapsed .workspace-switch,
   .collapsed .profile,
   .collapsed .sidebar-demo,
   .collapsed .sidebar-nav a {
@@ -1892,8 +1872,6 @@ select.compact-select {
     padding: 6px;
   }
   .top-create > span,
-  .top-crumb .breadcrumb-parent,
-  .top-crumb .breadcrumb-divider,
   .search-button > span,
   .search-button > kbd {
     display: none;
