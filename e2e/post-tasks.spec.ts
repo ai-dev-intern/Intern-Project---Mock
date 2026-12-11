@@ -1,32 +1,15 @@
 import { expect, test } from '@playwright/test'
 
-test('carries saved ideas into the to-do list and turns a post task into a draft', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const key = 'contentstudio.database.v1'
-    if (!localStorage.getItem(key)) {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          accounts: [],
-          drafts: [],
-          history: [],
-          ideas: [{ id: 'old-idea', text: 'Share a release lesson', date: '2026-12-10' }],
-        }),
-      )
-    }
-  })
+test('starts empty and turns a user-created post task into a draft', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 })
-  await page.goto('/ideas?new=1')
-  await expect(page).toHaveURL(/\/to-do\?new=1$/)
+  await page.goto('/to-do')
+  await expect(page.getByText('No open tasks')).toBeVisible()
+  await page.getByRole('button', { name: 'Add task' }).click()
   const form = page.getByRole('dialog', { name: 'Add a post task' })
   await form.getByLabel('Post topic').fill('Write a launch recap')
   await form.getByLabel('Notes (optional)').fill('Include the rollout timeline.')
   await form.getByLabel('Due date (optional)').fill('2026-12-20')
   await form.getByRole('button', { name: 'Add task' }).click()
-  await expect(page.getByRole('heading', { name: 'Share a release lesson' })).toBeVisible()
-
   const task = page.getByRole('listitem').filter({ hasText: 'Write a launch recap' })
   await expect(task.locator('time')).toHaveAttribute('datetime', '2026-12-20')
   await task.getByRole('checkbox').click()
@@ -44,3 +27,31 @@ test('carries saved ideas into the to-do list and turns a post task into a draft
     'Publish a launch recap\n\nInclude the rollout timeline.',
   )
 })
+
+const olderSnapshots = [
+  { label: 'legacy ideas', ideas: [{ id: 'old-idea', text: 'Share a release lesson' }] },
+  {
+    label: 'sample tasks',
+    postTasks: [
+      { id: 'idea-0', text: 'Explain one decision', completed: false },
+      { id: 'idea-1', text: 'Share a trade-off', completed: true },
+    ],
+  },
+]
+
+for (const { label, ...snapshot } of olderSnapshots) {
+  test(`opens empty with ${label} in browser storage`, async ({ page }) => {
+    await page.addInitScript((data) => {
+      localStorage.setItem(
+        'contentstudio.database.v1',
+        JSON.stringify({ accounts: [], drafts: [], history: [], ...data }),
+      )
+    }, snapshot)
+    await page.goto('/ideas')
+    await expect(page).toHaveURL(/\/to-do$/)
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await expect(
+      page.getByRole('region', { name: 'Future posts' }).getByRole('listitem'),
+    ).toHaveCount(0)
+  })
+}

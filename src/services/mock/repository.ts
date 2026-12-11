@@ -9,6 +9,8 @@ export type Database = {
 }
 export type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const key = 'contentstudio.database.v1'
+const sampleTaskIds = new Set(['idea-0', 'idea-1'])
+
 export function createRepository(storage: StoragePort) {
   const signal = new EventTarget()
   function save(data: Database) {
@@ -20,13 +22,12 @@ export function createRepository(storage: StoragePort) {
     try {
       const value = storage.getItem(key)
       if (value) {
-        const { ideas, ...data } = JSON.parse(value) as Database & {
-          ideas?: Pick<PostTask, 'id' | 'text'>[]
-        }
+        const { accounts, drafts, history, postTasks } = JSON.parse(value) as Database
         return {
-          ...data,
-          postTasks:
-            data.postTasks ?? ideas?.map(({ id, text }) => ({ id, text, completed: false })) ?? [],
+          accounts,
+          drafts,
+          history,
+          postTasks: postTasks?.filter((task) => !sampleTaskIds.has(task.id)) ?? [],
         }
       }
     } catch {
