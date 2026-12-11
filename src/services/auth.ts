@@ -67,6 +67,9 @@ async function decode(response: Response) {
     if (code === 'email_not_confirmed') {
       throw new Error('Confirm your email address before logging in.')
     }
+    if (code === 'otp_expired') {
+      throw new Error('That code is invalid or has expired. Check the code or request a new one.')
+    }
     throw new Error(
       typeof data.msg === 'string'
         ? data.msg
@@ -178,6 +181,13 @@ export const auth = {
   async signIn(credentials: PasswordCredentials) {
     const data = await postAuth('token?grant_type=password', credentials)
     return saveSession(data)
+  },
+  async verifyEmail(email: string, token: string) {
+    const data = await postAuth('verify', { email, token, type: 'email' })
+    return saveSession(data)
+  },
+  async resendSignupCode(email: string) {
+    await postAuth('resend', { email, type: 'signup' })
   },
   async signInWithGitHub() {
     window.location.assign(

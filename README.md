@@ -99,6 +99,12 @@ Deploy both functions before enabling the schedule. The worker secret is only in
 
 The GitHub Pages workflow publishes the public demo on pushes to `main`. Set the repository's Pages source to **GitHub Actions**. The build uses relative assets, hash routes such as `/#/create`, and mock services for descriptions, the Help mascot, and publishing. It requires no live API credentials.
 
+## Configure hosted signup emails
+
+Enable email signups and **Confirm email** in the hosted Supabase Auth settings. Set the email OTP length to six digits (the Auth Management API field is `mailer_otp_length`). In **Email Templates > Confirm signup**, set the subject to **Your ContentStudio verification code** and use [the signup code template](supabase/templates/confirmation.html). The template inserts the one-time code with `{{ .Token }}`.
+
+Configure a production SMTP provider in Supabase Auth for delivery to public users. The local Supabase configuration already enables six-digit codes and uses the included template. Local signup emails are captured by the Supabase development mail inbox.
+
 ## Deploy to Cloudflare Pages
 
 1. Create a Cloudflare Pages project connected to this repository. Use build command `npm run build` and output directory `dist`.

@@ -24,6 +24,18 @@ test('creates an account, guides invalid logins, and remembers a successful sess
       })
       return route.fulfill({ json: session.user })
     }
+    if (url.pathname.endsWith('/resend')) {
+      expect(request.postDataJSON()).toEqual({ email, type: 'signup' })
+      return route.fulfill({ json: {} })
+    }
+    if (url.pathname.endsWith('/verify')) {
+      const data = request.postDataJSON()
+      expect(data).toMatchObject({ email, type: 'email' })
+      if (data.token !== '012345') {
+        return route.fulfill({ status: 403, json: { error_code: 'otp_expired' } })
+      }
+      return route.fulfill({ json: session })
+    }
     if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204 })
     expect(url.searchParams.get('grant_type')).toBe('password')
     if (request.postDataJSON().password !== password) {
@@ -45,10 +57,19 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(page.getByLabel('Email address')).toHaveValue(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Create account', exact: true }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Check your inbox' })).toBeVisible()
-
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible()
+  await expect(page.getByLabel('Email address')).toHaveValue(email)
+  const code = page.getByLabel('Verification code')
+  await code.fill('111111')
+  await page.getByRole('button', { name: 'Verify email' }).click()
+  await expect(page.getByRole('alert')).toContainText('invalid or has expired')
+  await code.clear()
+  await page.getByRole('button', { name: 'Resend code' }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'a new code is on its way' }),
+  ).toBeVisible()
+  await code.fill('012345')
+  await page.getByRole('button', { name: 'Verify email' }).click()
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
@@ -61,6 +82,9 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(page.getByRole('heading', { name: 'Log in', exact: true })).toBeVisible()
   await expect(page.getByLabel('Email address')).toHaveValue(email)
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
 })
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {

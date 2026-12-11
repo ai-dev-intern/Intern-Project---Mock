@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardHead, Field } from '@/components/shared/ui'
 import { auth } from '@/services/auth'
 
-type Mode = 'signup' | 'login'
+type Mode = 'signup' | 'login' | 'verify'
 
 export default function SignIn() {
   const { session, ready, error: restoreError } = useAuth()
@@ -15,8 +15,9 @@ export default function SignIn() {
   const [mode, setMode] = useState<Mode>(() => (auth.lastEmail ? 'login' : 'signup'))
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [pending, setPending] = useState<'form' | 'github' | null>(null)
+  const [pending, setPending] = useState<'form' | 'github' | 'resend' | null>(null)
   const signup = mode === 'signup'
+  const verifying = mode === 'verify'
 
   if (session) return <Navigate to="/" replace />
 
@@ -28,7 +29,11 @@ export default function SignIn() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const formElement = event.currentTarget
+    const resend = verifying && (event.nativeEvent as SubmitEvent).submitter?.id === 'resend-code'
+    const emailInput = formElement.elements.namedItem('email') as HTMLInputElement
+    if (!emailInput.reportValidity()) return
+    const form = new FormData(formElement)
     const credentials = {
       email: String(form.get('email')).trim(),
       password: String(form.get('password')),
@@ -38,16 +43,18 @@ export default function SignIn() {
       setError('Enter a username.')
       return
     }
-    setPending('form')
+    setPending(resend ? 'resend' : 'form')
     setError('')
     setNotice('')
     try {
-      if (signup) {
+      if (resend) {
+        await auth.resendSignupCode(credentials.email)
+        setNotice('If this email needs verification, a new code is on its way.')
+      } else if (verifying) {
+        await auth.verifyEmail(credentials.email, String(form.get('code')))
+      } else if (signup) {
         const session = await auth.signUp({ ...credentials, username })
-        if (!session) {
-          setMode('login')
-          setNotice('Check your inbox for a confirmation link. Once confirmed, log in below.')
-        }
+        if (!session) changeMode('verify')
       } else {
         await auth.signIn(credentials)
       }
@@ -67,9 +74,13 @@ export default function SignIn() {
           <Sparkles size={20} />
         </div>
         <CardHead
-          title={signup ? 'Create your account' : 'Log in'}
+          title={verifying ? 'Verify your email' : signup ? 'Create your account' : 'Log in'}
           description={
-            signup ? `Get started with ${config.name}.` : `Welcome back to ${config.name}.`
+            verifying
+              ? 'Enter the six-digit verification code sent to your email address.'
+              : signup
+                ? `Get started with ${config.name}.`
+                : `Welcome back to ${config.name}.`
           }
         />
         {!config.supabaseUrl || !config.supabaseAnonKey ? (
@@ -106,55 +117,102 @@ export default function SignIn() {
                   required
                 />
               </Field>
-              <Field label="Password">
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete={signup ? 'new-password' : 'current-password'}
-                  required
-                />
-              </Field>
+              {verifying ? (
+                <Field label="Verification code">
+                  <input
+                    name="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                  />
+                </Field>
+              ) : (
+                <Field label="Password">
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={signup ? 'new-password' : 'current-password'}
+                    required
+                  />
+                </Field>
+              )}
               <Button type="submit" disabled={!ready || !!pending}>
-                {pending === 'form'
-                  ? signup
-                    ? 'Creating account…'
-                    : 'Logging in…'
-                  : signup
-                    ? 'Create account'
-                    : 'Log in'}
+                {verifying
+                  ? pending === 'form'
+                    ? 'Verifying...'
+                    : 'Verify email'
+                  : pending === 'form'
+                    ? signup
+                      ? 'Creating account...'
+                      : 'Logging in...'
+                    : signup
+                      ? 'Create account'
+                      : 'Log in'}
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
+              {verifying && (
+                <Button
+                  id="resend-code"
+                  type="submit"
+                  formNoValidate
+                  variant="outline"
+                  disabled={!ready || !!pending}
+                >
+                  {pending === 'resend' ? 'Sending code...' : 'Resend code'}
+                </Button>
+              )}
             </form>
-            <div className="auth-alternative">
-              <span>or</span>
-            </div>
-            <Button
-              variant="outline"
-              disabled={!ready || !!pending}
-              onClick={() => {
-                setPending('github')
-                setError('')
-                void auth.signInWithGitHub().catch((cause: unknown) => {
-                  setError(
-                    cause instanceof Error ? cause.message : 'Could not start GitHub sign-in.',
-                  )
-                  setPending(null)
-                })
-              }}
-            >
-              <Github size={17} /> {pending === 'github' ? 'Redirecting…' : 'Continue with GitHub'}
-            </Button>
-            <div className="auth-switch">
-              <span>{signup ? 'Already have an account?' : 'New to ' + config.name + '?'}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!!pending}
-                onClick={() => changeMode(signup ? 'login' : 'signup')}
-              >
-                {signup ? 'Log in' : 'Create a new account'}
+            {verifying ? (
+              <Button variant="ghost" disabled={!!pending} onClick={() => changeMode('login')}>
+                Back to login
               </Button>
-            </div>
+            ) : (
+              <>
+                <div className="auth-alternative">
+                  <span>or</span>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={!ready || !!pending}
+                  onClick={() => {
+                    setPending('github')
+                    setError('')
+                    void auth.signInWithGitHub().catch((cause: unknown) => {
+                      setError(
+                        cause instanceof Error ? cause.message : 'Could not start GitHub sign-in.',
+                      )
+                      setPending(null)
+                    })
+                  }}
+                >
+                  <Github size={17} />{' '}
+                  {pending === 'github' ? 'Redirecting…' : 'Continue with GitHub'}
+                </Button>
+                <div className="auth-switch">
+                  <span>{signup ? 'Already have an account?' : 'New to ' + config.name + '?'}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!!pending}
+                    onClick={() => changeMode(signup ? 'login' : 'signup')}
+                  >
+                    {signup ? 'Log in' : 'Create a new account'}
+                  </Button>
+                </div>
+                {!signup && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!!pending}
+                    onClick={() => changeMode('verify')}
+                  >
+                    Enter a verification code
+                  </Button>
+                )}
+              </>
+            )}
           </>
         )}
       </Card>
