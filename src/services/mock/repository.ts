@@ -1,11 +1,11 @@
 import { sampleData } from '@/mocks/seed'
-import type { Account, Draft, Idea, Publication } from '@/types/content'
+import type { Account, Draft, PostTask, Publication } from '@/types/content'
 
 export type Database = {
   accounts: Account[]
   drafts: Draft[]
   history: Publication[]
-  ideas: Idea[]
+  postTasks: PostTask[]
 }
 export type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const key = 'contentstudio.database.v1'
@@ -19,7 +19,16 @@ export function createRepository(storage: StoragePort) {
   function read(): Database {
     try {
       const value = storage.getItem(key)
-      if (value) return JSON.parse(value) as Database
+      if (value) {
+        const { ideas, ...data } = JSON.parse(value) as Database & {
+          ideas?: Pick<PostTask, 'id' | 'text'>[]
+        }
+        return {
+          ...data,
+          postTasks:
+            data.postTasks ?? ideas?.map(({ id, text }) => ({ id, text, completed: false })) ?? [],
+        }
+      }
     } catch {
       /* Recover from an invalid stored snapshot. */
     }

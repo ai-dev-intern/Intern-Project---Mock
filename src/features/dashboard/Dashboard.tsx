@@ -9,7 +9,7 @@ import {
   FileText,
   Globe2,
   Layers3,
-  Lightbulb,
+  ListTodo,
   Plug,
   Plus,
   Sparkles,
@@ -50,10 +50,10 @@ const quick = [
     tint: 'purple',
   },
   {
-    title: 'Save an idea',
-    text: 'Capture a thought for later',
-    route: '/ideas?new=1',
-    icon: Lightbulb,
+    title: 'Add a post task',
+    text: 'Plan a future post',
+    route: '/to-do?new=1',
+    icon: ListTodo,
     tint: 'amber',
   },
   {

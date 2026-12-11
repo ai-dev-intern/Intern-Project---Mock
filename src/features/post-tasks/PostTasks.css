@@ -1,0 +1,136 @@
+.post-task-column {
+  width: 100%;
+  max-width: 880px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.post-task-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 22px 16px;
+}
+
+.post-task-header h2,
+.post-task-header p,
+.post-task-content h3,
+.post-task-content p {
+  margin: 0;
+}
+
+.post-task-header h2 {
+  font-size: 1.125rem;
+}
+
+.post-task-header p,
+.post-task-content p {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.post-task-filters {
+  display: flex;
+  gap: 6px;
+  padding: 0 22px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.post-task-filters button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.post-task-filters button:hover {
+  background: var(--surface-alt);
+}
+
+.post-task-filters button[aria-pressed='true'] {
+  color: var(--mint-ink);
+  background: var(--mint);
+  border-color: var(--border);
+}
+
+.post-task-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 16px 22px;
+}
+
+.post-task-row + .post-task-row {
+  border-top: 1px solid var(--border);
+}
+
+.post-task-row input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 4px 0 0;
+  cursor: pointer;
+}
+
+.post-task-content {
+  overflow-wrap: anywhere;
+  padding-block: 2px;
+}
+
+.post-task-content h3 {
+  font-size: 0.9375rem;
+}
+
+.post-task-content p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+.post-task-content .post-task-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.post-task-content time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.post-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 650px) {
+  .post-task-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+
+  .post-task-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+}

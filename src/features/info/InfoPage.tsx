@@ -17,7 +17,7 @@ const pages = {
       {
         title: 'How the workspace helps',
         paragraphs: [
-          'Use the Idea Bank to collect topics, Drafts to keep work in progress, and the content editor to prepare posts. Connected Platforms and Publishing History help you review destinations and activity.',
+          'Use the To-do List to collect topics, Drafts to keep work in progress, and the content editor to prepare posts. Connected Platforms and Publishing History help you review destinations and activity.',
           'Available features depend on how this installation is configured. Some integrations may run in demonstration or preview mode.',
         ],
       },
@@ -50,7 +50,7 @@ const pages = {
       {
         title: 'Getting started',
         paragraphs: [
-          'Start in Create Post to write or refine content. Save unfinished work as a draft, then return to Drafts to continue editing. Use the Idea Bank to keep a list of topics to work on later.',
+          'Start in Create Post to write or refine content. Save unfinished work as a draft, then return to Drafts to continue editing. Use the To-do List to keep a list of topics to work on later.',
           'Before publishing, select the destination and review the final content. Check Connected Platforms for connection status and Publishing History for submission results. Calendar and scheduling options appear when enabled.',
         ],
       },
@@ -97,7 +97,7 @@ const pages = {
       {
         title: 'Information used by the workspace',
         paragraphs: [
-          'Depending on the installation and features you use, the workspace may process your sign-in details and profile name, drafts and ideas, publishing history, and information needed to connect a platform account. Do not put sensitive personal information into post drafts unless it is needed.',
+          'Depending on the installation and features you use, the workspace may process your sign-in details and profile name, drafts and post tasks, publishing history, and information needed to connect a platform account. Do not put sensitive personal information into post drafts unless it is needed.',
           'When you use optional AI or publishing integrations, relevant prompts, content, or account data may be sent to the configured provider to complete that action. Review the provider and its terms before using the feature; the operator should list the actual providers here.',
         ],
       },

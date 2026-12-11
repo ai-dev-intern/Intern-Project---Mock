@@ -58,14 +58,15 @@ type GenerationChange = {
 export default function Composer() {
   const [query] = useSearchParams()
   const draftId = query.get('draft')
-  const idea = query.get('idea')
+  const taskId = query.get('task') ?? query.get('idea')
   if (draftId) return <ExistingDraft key={draftId} id={draftId} />
-  return <NewDraft key={idea ?? 'new'} idea={idea} />
+  return <NewDraft key={taskId ?? 'new'} taskId={taskId} />
 }
-function NewDraft({ idea }: { idea: string | null }) {
-  const [initial] = useState(() =>
-    createDraft(idea ? repository.read().ideas.find((item) => item.id === idea)?.text : ''),
-  )
+function NewDraft({ taskId }: { taskId: string | null }) {
+  const [initial] = useState(() => {
+    const task = taskId ? repository.read().postTasks.find((item) => item.id === taskId) : undefined
+    return createDraft(task ? [task.text, task.notes].filter(Boolean).join('\n\n') : '')
+  })
   return <Editor initial={initial} />
 }
 function ExistingDraft({ id }: { id: string }) {

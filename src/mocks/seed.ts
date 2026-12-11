@@ -1,4 +1,10 @@
-import { createDraft, platforms, type Account, type Idea, type Publication } from '@/types/content'
+import {
+  createDraft,
+  platforms,
+  type Account,
+  type PostTask,
+  type Publication,
+} from '@/types/content'
 
 export const sampleAccounts: Account[] = [
   {
@@ -83,18 +89,18 @@ export function sampleData() {
     selected: [platforms[index % 3]],
     updatedAt: relativeDay(-index),
   }))
-  const ideas: Idea[] = [
+  const postTasks: PostTask[] = [
     'Explain one decision that made a project easier to maintain',
     'Share a trade-off from a recent release',
   ].map((text, index) => ({
     id: 'idea-' + index,
     text,
-    date: relativeDay(-index),
+    completed: false,
   }))
   return {
     history: [...scheduled, ...history],
     drafts,
     accounts: sampleAccounts.map((item) => ({ ...item })),
-    ideas,
+    postTasks,
   }
 }

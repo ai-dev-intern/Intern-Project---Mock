@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { Card, Empty, ResourceStatus } from '@/components/shared/ui'
@@ -17,12 +17,17 @@ const Drafts = lazy(() => import('@/features/drafts/Drafts'))
 const Calendar = lazy(() => import('@/features/scheduling/Calendar'))
 const History = lazy(() => import('@/features/publishing/History'))
 const Integrations = lazy(() => import('@/features/platforms/Integrations'))
-const Ideas = lazy(() => import('@/features/idea-bank/Ideas'))
+const PostTasks = lazy(() => import('@/features/post-tasks/PostTasks'))
 const Analytics = lazy(() => import('@/features/analytics/Analytics'))
 const Settings = lazy(() => import('@/features/settings/Settings'))
 const InfoPage = lazy(() => import('@/features/info/InfoPage'))
 const Developer = import.meta.env.DEV ? lazy(() => import('@/features/developer/Developer')) : null
 const Router = import.meta.env.MODE === 'github-pages' ? HashRouter : BrowserRouter
+
+function LegacyIdeasRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/to-do', search }} replace />
+}
 
 function NotFound() {
   return (
@@ -75,7 +80,8 @@ export default function AppRouter() {
                     {scheduling && <Route path="calendar" element={<Calendar />} />}
                     <Route path="history" element={<History />} />
                     <Route path="integrations" element={<Integrations />} />
-                    <Route path="ideas" element={<Ideas />} />
+                    <Route path="to-do" element={<PostTasks />} />
+                    <Route path="ideas" element={<LegacyIdeasRedirect />} />
                     <Route path="analytics" element={<Analytics />} />
                     <Route path="settings" element={<Settings />} />
                     <Route path="about-us" element={<InfoPage />} />

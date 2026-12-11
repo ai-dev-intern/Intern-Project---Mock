@@ -30,7 +30,7 @@ export default function Developer() {
           accounts: sampleAccounts.map((account) => ({ ...account, connected: false })),
           drafts: [],
           history: [],
-          ideas: [],
+          postTasks: [],
         })
         clear()
         setScenario('Success')
@@ -206,7 +206,7 @@ export default function Developer() {
         open={reset}
         onOpenChange={setReset}
         title="Reset demonstration data?"
-        description="This clears drafts, ideas, publishing history, and demo connections from this browser."
+        description="This clears drafts, post tasks, publishing history, and demo connections from this browser."
       >
         <div className="dialog-actions">
           <Button variant="outline" onClick={() => setReset(false)}>

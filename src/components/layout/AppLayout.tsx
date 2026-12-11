@@ -14,7 +14,7 @@ import {
   FileText,
   History,
   LayoutDashboard,
-  Lightbulb,
+  ListTodo,
   LogOut,
   Menu,
   Mail,
@@ -58,7 +58,7 @@ const groups = [
     items: [
       { path: '/history', label: 'Publishing History', icon: History },
       { path: '/integrations', label: 'Connected Platforms', icon: Plug },
-      { path: '/ideas', label: 'Idea Bank', icon: Lightbulb },
+      { path: '/to-do', label: 'To-do List', icon: ListTodo },
       { path: '/analytics', label: 'Analytics', icon: Activity },
     ],
   },

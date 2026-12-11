@@ -59,7 +59,13 @@ export type Publication = {
   engagement: number
   simulated?: boolean
 }
-export type Idea = { id: string; text: string; date: string }
+export type PostTask = {
+  id: string
+  text: string
+  notes?: string
+  dueDate?: string
+  completed: boolean
+}
 export type Readiness = {
   score: number
   checks: { label: string; detail: string; ok: boolean; blocking?: boolean }[]
