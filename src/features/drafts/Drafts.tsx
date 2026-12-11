@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import {
@@ -46,7 +46,7 @@ export default function Drafts() {
     <div className="flow">
       <PageHeader
         title="Drafts"
-        description="Pick up where you left off or duplicate a draft to try a different direction."
+        description="Pick up where you left off with your saved drafts."
       >
         <Button asChild>
           <Link to="/create">
@@ -88,17 +88,6 @@ export default function Drafts() {
                 <Link to={'/create?draft=' + draft.id}>
                   <Pencil size={16} />
                 </Link>
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Duplicate draft"
-                disabled={busy}
-                onClick={() =>
-                  void perform(() => services.drafts.duplicate(draft.id), 'Draft duplicated.')
-                }
-              >
-                <Copy size={16} />
               </Button>
               <Button
                 variant="ghost"
