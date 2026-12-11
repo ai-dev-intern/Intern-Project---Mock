@@ -238,7 +238,7 @@ export default function AppLayout() {
             <span className="avatar">{initials || 'A'}</span>
             <span className="side-text">
               <strong>{profileName}</strong>
-              <small>Workspace owner</small>
+              <small>{session?.workspaceRole === 'business' ? 'Business owner' : 'Developer'}</small>
             </span>
             <ChevronDown className="side-text profile-chevron" size={14} />
           </Link>

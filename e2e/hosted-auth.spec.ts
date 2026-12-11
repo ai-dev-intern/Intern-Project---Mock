@@ -244,7 +244,7 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await page.getByRole('button', { name: 'Developer', exact: true }).click()
   const greeting = page.getByRole('heading', { name: 'Welcome back, github-creator.' })
   await expect(greeting).toBeVisible()
-  await expect(page.getByRole('link', { name: /github-creator.*Workspace owner/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /github-creator.*Developer/i })).toBeVisible()
   await page.reload()
   await expect(greeting).toBeVisible()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -253,7 +253,7 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await username.fill('studio-creator')
   await page.getByRole('button', { name: 'Save username' }).click()
   await expect(page.getByText('Username updated.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /studio-creator.*Workspace owner/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /studio-creator.*Developer/i })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Change password on GitHub' })).toBeVisible()
   await page.reload()
   await expect(username).toHaveValue('studio-creator')
@@ -269,7 +269,7 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   )
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
   await expect(greeting).toBeVisible()
-  await expect(page.getByRole('link', { name: /github-creator.*Workspace owner/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /github-creator.*Business owner/i })).toBeVisible()
 })
 
 test('shows email account settings and completes password recovery', async ({ page }) => {
