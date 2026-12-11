@@ -93,9 +93,19 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
   await expect(rolePrompt).toBeVisible()
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
-  await expect(
-    page.getByText('Plan campaigns and turn product updates and company news into posts.'),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
+  const channels = page.getByRole('region', { name: 'Social channels' })
+  for (const name of ['Facebook', 'Instagram', 'YouTube Shorts']) {
+    await expect(channels.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(channels.getByRole('link', { name: name + ' setup guide' })).toBeVisible()
+  }
+  await expect(channels.getByText('Setup required')).toHaveCount(3)
+  await expect(page.getByText(/reddit|wordpress|\bblog\b/i)).toHaveCount(0)
+  await page.getByRole('link', { name: 'Connected Platforms', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Connected Platforms' })).toBeVisible()
+  await expect(channels.getByRole('heading', { name: 'YouTube Shorts' })).toBeVisible()
+  await page.goto('/create')
+  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
 })
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {
@@ -192,7 +202,7 @@ test('shows email account settings and completes password recovery', async ({ pa
   await page.getByLabel('Confirm new password').fill('new-contentstudio-password')
   await page.getByRole('button', { name: 'Save new password' }).click()
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible()
 
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Account & security' })).toBeVisible()

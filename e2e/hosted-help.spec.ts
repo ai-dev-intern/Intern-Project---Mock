@@ -10,7 +10,7 @@ async function setSession(page: Page, id: string) {
         'contentstudio.auth.session',
         JSON.stringify({
           user: { id: userId },
-          workspaceRole: 'business',
+          workspaceRole: 'developer',
           access_token: 'mock-' + userId,
           refresh_token: 'mock-refresh',
           expires_at: Math.floor(Date.now() / 1000) + 3600,

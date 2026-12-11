@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarDays, ListTodo, Pencil, Plus, Trash2 } from 'luci
 import { Empty, Field, PageHeader } from '@/components/shared/ui'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
+import { useAuth } from '@/app/AuthContext'
 import { repository } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
 import type { PostTask } from '@/types/content'
@@ -20,6 +21,8 @@ function todayDate() {
 }
 
 export default function PostTasks() {
+  const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const [query, setQuery] = useSearchParams()
   const [tasks, setTasks] = useState(() => repository.read().postTasks)
   const [filter, setFilter] = useState<(typeof filters)[number]>('Open')
@@ -88,7 +91,11 @@ export default function PostTasks() {
     <div className="flow">
       <PageHeader
         title="To-do List"
-        description="Plan future posts and turn each topic into a draft."
+        description={
+          business
+            ? 'Plan and track future social posts.'
+            : 'Plan future posts and turn each topic into a draft.'
+        }
       >
         <Button onClick={() => setQuery({ new: '1' })}>
           <Plus size={17} /> Add task
@@ -151,11 +158,13 @@ export default function PostTasks() {
                   )}
                 </div>
                 <div className="post-task-actions">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link to={'/create?task=' + encodeURIComponent(task.id)}>
-                      Start draft <ArrowUpRight size={14} />
-                    </Link>
-                  </Button>
+                  {!business && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link to={'/create?task=' + encodeURIComponent(task.id)}>
+                        Start draft <ArrowUpRight size={14} />
+                      </Link>
+                    </Button>
+                  )}
                   {!task.completed && (
                     <Button
                       variant="ghost"
@@ -196,7 +205,11 @@ export default function PostTasks() {
           if (!open) closeForm()
         }}
         title={editing ? 'Edit task' : 'Add a post task'}
-        description="Add a topic and any details you want to carry into a draft."
+        description={
+          business
+            ? 'Add a topic, notes, and an optional due date.'
+            : 'Add a topic and any details you want to carry into a draft.'
+        }
       >
         {formOpen && (
           <form key={editing?.id ?? 'new'} className="form-stack" onSubmit={saveTask}>

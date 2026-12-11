@@ -142,9 +142,7 @@ export default function Dashboard() {
           <p>
             {session?.workspaceRole === 'developer'
               ? 'Turn project updates, technical lessons, and releases into posts.'
-              : session?.workspaceRole === 'business'
-                ? 'Plan campaigns and turn product updates and company news into posts.'
-                : 'Turn one idea into content for LinkedIn, Reddit, and your blog.'}
+              : 'Turn one idea into content for LinkedIn, Reddit, and your blog.'}
           </p>
           <div className="actions">
             <Button asChild>

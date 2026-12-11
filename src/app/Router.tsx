@@ -1,6 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router'
-import { AuthProvider } from './AuthContext'
+import {
+  BrowserRouter,
+  HashRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router'
+import { AuthProvider, useAuth } from './AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { Card, Empty, ResourceStatus } from '@/components/shared/ui'
 import { useDeveloper } from '@/stores/developer'
@@ -11,6 +19,7 @@ import SignIn from '@/features/auth/SignIn'
 import HelpWidget from '@/features/help/HelpWidget'
 
 const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
+const BusinessWorkspace = lazy(() => import('@/features/dashboard/BusinessWorkspace'))
 const Composer = lazy(() => import('@/features/composer/Composer'))
 const Studio = lazy(() => import('@/features/ai-studio/Studio'))
 const Drafts = lazy(() => import('@/features/drafts/Drafts'))
@@ -23,6 +32,17 @@ const Settings = lazy(() => import('@/features/settings/Settings'))
 const InfoPage = lazy(() => import('@/features/info/InfoPage'))
 const Developer = import.meta.env.DEV ? lazy(() => import('@/features/developer/Developer')) : null
 const Router = import.meta.env.MODE === 'github-pages' ? HashRouter : BrowserRouter
+
+function WorkspaceHome({ connections = false }: { connections?: boolean }) {
+  const { session } = useAuth()
+  if (session?.workspaceRole === 'business') return <BusinessWorkspace connections={connections} />
+  return connections ? <Integrations /> : <Dashboard />
+}
+
+function DeveloperWorkspace() {
+  const { session } = useAuth()
+  return session?.workspaceRole === 'business' ? <Navigate to="/" replace /> : <Outlet />
+}
 
 function LegacyIdeasRedirect() {
   const { search } = useLocation()
@@ -73,25 +93,27 @@ export default function AppRouter() {
                 <Route path="/auth/callback" element={<SignIn />} />
                 <Route element={<ProtectedWorkspace />}>
                   <Route element={<AppLayout />}>
-                    <Route index element={<Dashboard />} />
-                    <Route path="create" element={<Composer />} />
-                    <Route path="studio" element={<Studio />} />
-                    <Route path="drafts" element={<Drafts />} />
-                    {scheduling && <Route path="calendar" element={<Calendar />} />}
-                    <Route path="history" element={<History />} />
-                    <Route path="integrations" element={<Integrations />} />
+                    <Route index element={<WorkspaceHome />} />
+                    <Route element={<DeveloperWorkspace />}>
+                      <Route path="create" element={<Composer />} />
+                      <Route path="studio" element={<Studio />} />
+                      <Route path="drafts" element={<Drafts />} />
+                      {scheduling && <Route path="calendar" element={<Calendar />} />}
+                      <Route path="history" element={<History />} />
+                      <Route path="analytics" element={<Analytics />} />
+                      {Developer && config.devtools && (
+                        <Route path="developer" element={<Developer />} />
+                      )}
+                    </Route>
+                    <Route path="integrations" element={<WorkspaceHome connections />} />
                     <Route path="to-do" element={<PostTasks />} />
                     <Route path="ideas" element={<LegacyIdeasRedirect />} />
-                    <Route path="analytics" element={<Analytics />} />
                     <Route path="settings" element={<Settings />} />
                     <Route path="about-us" element={<InfoPage />} />
                     <Route path="contact-us" element={<InfoPage />} />
                     <Route path="help" element={<InfoPage />} />
                     <Route path="terms-and-conditions" element={<InfoPage />} />
                     <Route path="privacy-policy" element={<InfoPage />} />
-                    {Developer && config.devtools && (
-                      <Route path="developer" element={<Developer />} />
-                    )}
                     <Route path="*" element={<NotFound />} />
                   </Route>
                 </Route>
