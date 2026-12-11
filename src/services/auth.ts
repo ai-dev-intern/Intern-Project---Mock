@@ -13,12 +13,15 @@ export type AuthUser = {
   user_metadata?: ProfileMetadata & { full_name?: string; username?: string }
   identities?: { provider: string; identity_data?: ProfileMetadata }[]
 }
+export type WorkspaceRole = 'developer' | 'business'
+
 export type AuthSession = {
   access_token: string
   refresh_token: string
   expires_at: number
   user: AuthUser
   recovery?: boolean
+  workspaceRole?: WorkspaceRole
 }
 
 export function githubProfileName(user?: AuthUser): string | undefined {
@@ -89,18 +92,19 @@ async function decode(response: Response) {
 }
 
 type PasswordCredentials = { email: string; password: string }
-type SessionResponse = Omit<AuthSession, 'expires_at' | 'recovery'> & {
+type SessionResponse = Omit<AuthSession, 'expires_at' | 'recovery' | 'workspaceRole'> & {
   expires_at?: number
   expires_in?: number
 }
 
-function saveSession(data: SessionResponse, recovery = false) {
+function saveSession(data: SessionResponse, previous?: AuthSession) {
   const session = {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     expires_at: data.expires_at ?? Math.floor(Date.now() / 1000) + Number(data.expires_in ?? 3600),
     user: data.user,
-    recovery,
+    recovery: previous?.recovery,
+    workspaceRole: previous?.workspaceRole,
   }
   emit(session)
   return session
@@ -173,7 +177,7 @@ async function restoreSession(): Promise<AuthSession | null> {
     const refreshed = await postAuth('token?grant_type=refresh_token', {
       refresh_token: session.refresh_token,
     })
-    return saveSession(refreshed, session.recovery)
+    return saveSession(refreshed, session)
   } catch (error) {
     emit(null)
     throw error
@@ -189,6 +193,9 @@ export const auth = {
   },
   get lastEmail() {
     return typeof localStorage === 'undefined' ? '' : (localStorage.getItem(emailKey) ?? '')
+  },
+  chooseWorkspaceRole(workspaceRole: WorkspaceRole) {
+    if (current && !current.recovery) emit({ ...current, workspaceRole })
   },
   async signUp({ email, password, username }: PasswordCredentials & { username: string }) {
     const data = await postAuth('signup?redirect_to=' + encodeURIComponent(callbackUrl()), {

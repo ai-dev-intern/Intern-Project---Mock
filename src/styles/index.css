@@ -75,6 +75,39 @@
 .auth-card .card-head {
   margin: 0;
 }
+.workspace-role-card {
+  width: min(100%, 510px);
+}
+.workspace-role-options {
+  display: grid;
+  gap: 10px;
+}
+.workspace-role-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.workspace-role-option:hover {
+  border-color: var(--accent);
+  background: var(--surface-alt);
+}
+.workspace-role-option strong,
+.workspace-role-option small {
+  display: block;
+}
+.workspace-role-option small {
+  margin-top: 3px;
+  color: var(--muted);
+}
 .auth-alternative,
 .auth-switch {
   display: flex;

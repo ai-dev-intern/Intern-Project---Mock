@@ -12,6 +12,7 @@ test('requests WordPress approval, reviews it, and hides credentials after revoc
       'contentstudio.auth.session',
       JSON.stringify({
         user: { id: 'reviewer' },
+        workspaceRole: 'business',
         access_token: 'mock-reviewer',
         refresh_token: 'mock-refresh',
         expires_at: Math.floor(Date.now() / 1000) + 3600,

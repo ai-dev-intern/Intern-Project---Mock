@@ -70,7 +70,14 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   ).toBeVisible()
   await code.fill('012345')
   await page.getByRole('button', { name: 'Verify email' }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  const rolePrompt = page.getByRole('heading', { name: 'How will you use ContentStudio?' })
+  await expect(rolePrompt).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Business owner', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Developer', exact: true }).click()
+  await expect(
+    page.getByText('Turn project updates, technical lessons, and releases into posts.'),
+  ).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
 
@@ -84,7 +91,11 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(rolePrompt).toBeVisible()
+  await page.getByRole('button', { name: 'Business owner', exact: true }).click()
+  await expect(
+    page.getByText('Plan campaigns and turn product updates and company news into posts.'),
+  ).toBeVisible()
 })
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {
@@ -105,6 +116,7 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await page.goto(
     '/auth/callback#access_token=test-github&refresh_token=test-refresh&expires_in=3600',
   )
+  await page.getByRole('button', { name: 'Developer', exact: true }).click()
   const greeting = page.getByRole('heading', { name: 'Welcome back, github-creator.' })
   await expect(greeting).toBeVisible()
   await expect(page.getByRole('link', { name: /github-creator.*Workspace owner/i })).toBeVisible()
@@ -179,6 +191,7 @@ test('shows email account settings and completes password recovery', async ({ pa
   await expect(page.getByRole('alert')).toContainText('The passwords must match')
   await page.getByLabel('Confirm new password').fill('new-contentstudio-password')
   await page.getByRole('button', { name: 'Save new password' }).click()
+  await page.getByRole('button', { name: 'Business owner', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
 
   await page.goto('/settings')

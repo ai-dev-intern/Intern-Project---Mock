@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardHead, Field } from '@/components/shared/ui'
 import { auth } from '@/services/auth'
 import ResetPassword from './ResetPassword'
+import ChooseWorkspaceRole from './ChooseWorkspaceRole'
 
 type Mode = 'signup' | 'login' | 'verify' | 'reset'
 
@@ -22,6 +23,7 @@ export default function SignIn() {
 
   const resetting = mode === 'reset'
   if (session?.recovery) return <ResetPassword />
+  if (session && !session.workspaceRole) return <ChooseWorkspaceRole />
   if (session) return <Navigate to="/" replace />
 
   function changeMode(next: Mode) {
