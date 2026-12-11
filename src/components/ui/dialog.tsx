@@ -9,18 +9,20 @@ export function Dialog({
   title,
   description,
   children,
+  onOpenAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description: string
   children: ReactNode
+  onOpenAutoFocus?: (event: Event) => void
 }) {
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
         <Primitive.Overlay className="dialog-overlay" />
-        <Primitive.Content className="dialog-content">
+        <Primitive.Content className="dialog-content" onOpenAutoFocus={onOpenAutoFocus}>
           <Primitive.Title className="dialog-title">{title}</Primitive.Title>
           <Primitive.Description className="muted dialog-description">
             {description}

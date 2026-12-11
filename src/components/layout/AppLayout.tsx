@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   Activity,
@@ -94,9 +94,24 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [signOutOpen, setSignOutOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const cancelSignOut = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { session } = useAuth()
+  async function confirmSignOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await auth.signOut()
+      setSignOutOpen(false)
+    } catch (error) {
+      notifyError(error)
+    } finally {
+      setSigningOut(false)
+    }
+  }
   const menu = groups.map((group) => ({
     ...group,
     items: group.items.filter(
@@ -357,11 +372,37 @@ export default function AppLayout() {
           size="icon"
           aria-label="Sign out"
           title="Sign out"
-          onClick={() => void auth.signOut().catch((error: unknown) => notifyError(error))}
+          onClick={() => setSignOutOpen(true)}
         >
           <LogOut size={17} />
         </Button>
       )}
+      <Dialog
+        open={signOutOpen}
+        onOpenChange={(open) => {
+          if (!signingOut) setSignOutOpen(open)
+        }}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          cancelSignOut.current?.focus()
+        }}
+        title="Sign out?"
+        description="Are you sure you want to sign out?"
+      >
+        <div className="dialog-actions">
+          <Button
+            ref={cancelSignOut}
+            variant="outline"
+            disabled={signingOut}
+            onClick={() => setSignOutOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" disabled={signingOut} onClick={() => void confirmSignOut()}>
+            Sign out
+          </Button>
+        </div>
+      </Dialog>
     </div>
   )
 }
