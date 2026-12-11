@@ -1240,8 +1240,7 @@ select.compact-select {
   display: grid;
   gap: 8px;
 }
-.platform-option,
-.mode-option {
+.platform-option {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1252,28 +1251,22 @@ select.compact-select {
   text-align: left;
 }
 .platform-option:hover,
-.mode-option:hover,
-.platform-option.selected,
-.mode-option.selected {
+.platform-option.selected {
   border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
   background: color-mix(in srgb, var(--mint) 50%, var(--surface));
 }
-.platform-option span:nth-child(2),
-.mode-option span:nth-child(2) {
+.platform-option span:nth-child(2) {
   flex: 1;
   min-width: 0;
 }
 .platform-option strong,
-.platform-option small,
-.mode-option strong,
-.mode-option small {
+.platform-option small {
   display: block;
 }
 .platform-option strong {
   font-size: 12px;
 }
-.platform-option small,
-.mode-option small {
+.platform-option small {
   color: var(--muted);
   font-size: 10px;
 }
@@ -1654,17 +1647,6 @@ select.compact-select {
 .settings-card {
   width: min(100%, 640px);
 }
-.studio-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-.mode-option {
-  padding: 13px;
-}
-.mode-option > svg {
-  color: var(--accent);
-}
 .studio-note {
   margin-top: 12px;
   font-size: 12px;
@@ -1877,8 +1859,7 @@ select.compact-select {
     width: 50%;
   }
   .dashboard-charts,
-  .composer-grid,
-  .studio-modes {
+  .composer-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .metrics-grid,
