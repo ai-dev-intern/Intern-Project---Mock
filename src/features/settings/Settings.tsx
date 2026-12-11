@@ -40,17 +40,6 @@ export default function Settings() {
           <Field label="Display name">
             <input {...register('name')} aria-invalid={!!errors.name} />
           </Field>
-          <Field label="Theme">
-            <select
-              value={workspace.theme}
-              onChange={(event) =>
-                workspace.update({ theme: event.target.value as 'light' | 'dark' })
-              }
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </Field>
           <Field label="LinkedIn character limit">
             <input
               type="number"
