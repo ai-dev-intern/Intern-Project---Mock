@@ -84,7 +84,7 @@ export default function Settings() {
         </div>
         <div className="data-row">
           <span className="row-main">Create a post</span>
-          <kbd>Ctrl / Cmd + N</kbd>
+          <kbd>Alt / Option + Shift + N</kbd>
         </div>
       </Card>
     </div>

@@ -99,12 +99,18 @@ export default function AppLayout() {
   }, [theme])
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
-      if (event.key.toLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setSearchOpen(true)
       }
-      if (!event.shiftKey && event.key.toLowerCase() === 'n') {
+      // Option can change the character reported by event.key on macOS.
+      if (
+        event.altKey &&
+        event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        (event.code === 'KeyN' || (!event.code && event.key.toLowerCase() === 'n'))
+      ) {
         event.preventDefault()
         void navigate('/create')
       }
