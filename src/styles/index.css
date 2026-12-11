@@ -63,9 +63,52 @@
   padding: 24px;
 }
 .auth-card {
-  width: min(100%, 420px);
+  width: min(100%, 440px);
   display: grid;
-  gap: 20px;
+  gap: 18px;
+  padding: clamp(20px, 5vw, 32px);
+}
+.auth-card .brand-mark {
+  width: 42px;
+  height: 42px;
+}
+.auth-card .card-head {
+  margin: 0;
+}
+.auth-alternative,
+.auth-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-alternative::before,
+.auth-alternative::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.auth-switch {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.auth-switch button {
+  color: var(--accent);
+}
+.auth-notice,
+.auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-size: 14px;
+}
+.auth-error {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .help-widget {
   position: fixed;

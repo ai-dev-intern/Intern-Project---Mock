@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test'
+
+test('creates an account, guides invalid logins, and remembers a successful session', async ({
+  page,
+}) => {
+  const email = 'creator@example.com'
+  const password = 'example-password'
+  const session = {
+    access_token: 'test-access',
+    refresh_token: 'test-refresh',
+    expires_in: 3600,
+    user: { id: 'creator-id', email },
+  }
+  await page.route('**/mock-api', (route) => route.fulfill({ json: [] }))
+  await page.route('**/auth/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/signup')) {
+      expect(url.searchParams.get('redirect_to')).toMatch(/\/auth\/callback$/)
+      expect(request.postDataJSON()).toEqual({
+        email,
+        password,
+        data: { username: 'creator', full_name: 'creator' },
+      })
+      return route.fulfill({ json: session.user })
+    }
+    if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204 })
+    expect(url.searchParams.get('grant_type')).toBe('password')
+    if (request.postDataJSON().password !== password) {
+      return route.fulfill({ status: 400, json: { error_code: 'invalid_credentials' } })
+    }
+    return route.fulfill({ json: session })
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill('incorrect-password')
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Invalid email or password.')
+  await page.getByRole('button', { name: 'Create a new account' }).click()
+
+  await page.getByLabel('Username', { exact: true }).fill('creator')
+  await expect(page.getByLabel('Email address')).toHaveValue(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Check your inbox' })).toBeVisible()
+
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Sign out?' })
+    .getByRole('button', { name: 'Sign out' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Log in', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Email address')).toHaveValue(email)
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
+})

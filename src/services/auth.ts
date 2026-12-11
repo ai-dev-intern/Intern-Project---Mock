@@ -9,6 +9,7 @@ export type AuthSession = {
 }
 
 const storageKey = 'contentstudio.auth.session'
+const emailKey = 'contentstudio.auth.lastEmail'
 const listeners = new Set<(session: AuthSession | null) => void>()
 let current: AuthSession | null = null
 let restoration: Promise<AuthSession | null> | undefined
@@ -16,8 +17,10 @@ let restoration: Promise<AuthSession | null> | undefined
 function emit(session: AuthSession | null) {
   current = session
   if (typeof localStorage !== 'undefined') {
-    if (session) localStorage.setItem(storageKey, JSON.stringify(session))
-    else localStorage.removeItem(storageKey)
+    if (session) {
+      localStorage.setItem(storageKey, JSON.stringify(session))
+      if (session.user.email) localStorage.setItem(emailKey, session.user.email)
+    } else localStorage.removeItem(storageKey)
   }
   listeners.forEach((listener) => listener(session))
 }
@@ -30,7 +33,14 @@ function authUrl(path: string) {
 
 async function decode(response: Response) {
   const data = await response.json().catch(() => ({}))
-  if (!response.ok)
+  if (!response.ok) {
+    const code = data.error_code ?? data.code
+    if (code === 'invalid_credentials' || data.msg === 'Invalid login credentials') {
+      throw new Error('Invalid email or password. If you’re new here, create an account.')
+    }
+    if (code === 'email_not_confirmed') {
+      throw new Error('Confirm your email address before logging in.')
+    }
     throw new Error(
       typeof data.msg === 'string'
         ? data.msg
@@ -38,7 +48,38 @@ async function decode(response: Response) {
           ? data.message
           : 'Supabase authentication failed.',
     )
+  }
   return data
+}
+
+type PasswordCredentials = { email: string; password: string }
+type SessionResponse = Omit<AuthSession, 'expires_at'> & {
+  expires_at?: number
+  expires_in?: number
+}
+
+function saveSession(data: SessionResponse) {
+  const session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: data.expires_at ?? Math.floor(Date.now() / 1000) + Number(data.expires_in ?? 3600),
+    user: data.user,
+  }
+  emit(session)
+  return session
+}
+
+async function postAuth(path: string, body: object) {
+  const response = await fetch(authUrl(path), {
+    method: 'POST',
+    headers: { apikey: config.supabaseAnonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return decode(response)
+}
+
+function callbackUrl() {
+  return window.location.origin + '/auth/callback'
 }
 
 async function restoreSession(): Promise<AuthSession | null> {
@@ -78,23 +119,10 @@ async function restoreSession(): Promise<AuthSession | null> {
       emit(null)
       return null
     }
-    const refreshed = await fetch(authUrl('token?grant_type=refresh_token'), {
-      method: 'POST',
-      headers: {
-        apikey: config.supabaseAnonKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    const refreshed = await postAuth('token?grant_type=refresh_token', {
+      refresh_token: session.refresh_token,
     })
-    const data = await decode(refreshed)
-    const next = {
-      access_token: data.access_token as string,
-      refresh_token: data.refresh_token as string,
-      expires_at: Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
-      user: data.user as AuthUser,
-    }
-    emit(next)
-    return next
+    return saveSession(refreshed)
   } catch (error) {
     emit(null)
     throw error
@@ -108,12 +136,28 @@ export const auth = {
     })
     return restoration
   },
+  get lastEmail() {
+    return typeof localStorage === 'undefined' ? '' : (localStorage.getItem(emailKey) ?? '')
+  },
+  async signUp({ email, password, username }: PasswordCredentials & { username: string }) {
+    const data = await postAuth('signup?redirect_to=' + encodeURIComponent(callbackUrl()), {
+      email,
+      password,
+      data: { username, full_name: username },
+    })
+    if (data.access_token) return saveSession(data)
+    if (typeof localStorage !== 'undefined') localStorage.setItem(emailKey, email)
+    return null
+  },
+  async signIn(credentials: PasswordCredentials) {
+    const data = await postAuth('token?grant_type=password', credentials)
+    return saveSession(data)
+  },
   async signInWithGitHub() {
-    const redirectTo = window.location.origin + '/auth/callback'
     window.location.assign(
       authUrl(
         'authorize?provider=github&redirect_to=' +
-          encodeURIComponent(redirectTo) +
+          encodeURIComponent(callbackUrl()) +
           '&apikey=' +
           encodeURIComponent(config.supabaseAnonKey),
       ),

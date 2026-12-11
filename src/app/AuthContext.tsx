@@ -12,7 +12,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    const unsubscribe = auth.subscribe(setSession)
+    const unsubscribe = auth.subscribe((session) => {
+      setSession(session)
+      if (session) setError('')
+    })
     void auth
       .restore()
       .catch((cause: unknown) =>
