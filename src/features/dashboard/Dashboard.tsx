@@ -33,7 +33,7 @@ import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { services } from '@/services'
 import { useAuth } from '@/app/AuthContext'
-import { githubProfileName } from '@/services/auth'
+import { accountUsername } from '@/services/auth'
 import { dateLabel } from '@/utils/content'
 
 const quick = [
@@ -69,7 +69,7 @@ const quick = [
 export default function Dashboard() {
   const { name, goal, reminder } = useWorkspace()
   const { session } = useAuth()
-  const greetingName = githubProfileName(session?.user) ?? name.trim().split(/\s+/)[0]
+  const greetingName = accountUsername(session?.user) ?? name.trim().split(/\s+/)[0]
   const flags = useDeveloper((state) => state.flags)
   const analytics = useResource(services.analytics.overview)
   const accounts = useResource(services.platforms.list)

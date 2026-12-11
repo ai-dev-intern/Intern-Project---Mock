@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -9,7 +9,8 @@ import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { notify } from '@/stores/notifications'
 import { useAuth } from '@/app/AuthContext'
-import { auth, githubProfileName } from '@/services/auth'
+import { accountUsername, auth, githubProfileName } from '@/services/auth'
+import ChangePassword from './ChangePassword'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter a display name.').max(50),
@@ -25,7 +26,8 @@ export default function Settings() {
   const email = user?.email
   const emailVerified = Boolean(user?.email_confirmed_at)
   const emailSignIn = !githubName || user?.identities?.some(({ provider }) => provider === 'email')
-  const [accountAction, setAccountAction] = useState<'verify' | 'reset'>()
+  const [accountAction, setAccountAction] = useState<'verify' | 'reset' | 'username'>()
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [accountMessage, setAccountMessage] = useState<{ text: string; error?: boolean }>()
   const consistency = useDeveloper((state) => state.flags.consistency)
   const {
@@ -55,6 +57,28 @@ export default function Settings() {
     }
   }
 
+  async function saveUsername(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const username = String(new FormData(event.currentTarget).get('username')).trim()
+    if (!username || username.length > 80) {
+      setAccountMessage({ text: 'Enter a username between 1 and 80 characters.', error: true })
+      return
+    }
+    setAccountAction('username')
+    setAccountMessage(undefined)
+    try {
+      await auth.updateUsername(username)
+      setAccountMessage({ text: 'Username updated.' })
+    } catch (cause) {
+      setAccountMessage({
+        text: cause instanceof Error ? cause.message : 'Could not update your username.',
+        error: true,
+      })
+    } finally {
+      setAccountAction(undefined)
+    }
+  }
+
   return (
     <div className="flow">
       <PageHeader
@@ -65,17 +89,22 @@ export default function Settings() {
         <Card className="settings-card">
           <CardHead title="Account & security" />
           <div className="form-stack">
-            {githubName ? (
-              <Field label="GitHub profile">
-                <input value={githubName} readOnly />
+            <form className="form-stack" onSubmit={saveUsername}>
+              <Field label="Username">
+                <input
+                  key={user.id + ':' + accountUsername(user)}
+                  name="username"
+                  defaultValue={accountUsername(user)}
+                  maxLength={80}
+                  required
+                />
               </Field>
-            ) : (
-              user.user_metadata?.username && (
-                <Field label="Username">
-                  <input value={user.user_metadata.username} readOnly />
-                </Field>
-              )
-            )}
+              <div>
+                <Button type="submit" variant="outline" disabled={!!accountAction}>
+                  {accountAction === 'username' ? 'Saving...' : 'Save username'}
+                </Button>
+              </div>
+            </form>
             <Field label="Email address">
               <input value={email ?? 'Unavailable'} readOnly />
             </Field>
@@ -95,17 +124,32 @@ export default function Settings() {
                 <dd>{email ? (emailVerified ? 'Verified' : 'Unverified') : 'Unavailable'}</dd>
               </div>
             </dl>
-            {email && emailSignIn && (
-              <div className="actions">
-                {!emailVerified && (
-                  <Button
-                    variant="outline"
-                    disabled={!!accountAction}
-                    onClick={() => void sendAccountEmail('verify')}
-                  >
-                    {accountAction === 'verify' ? 'Sending...' : 'Resend verification code'}
-                  </Button>
-                )}
+            <div className="actions">
+              {emailSignIn ? (
+                <Button
+                  variant="outline"
+                  disabled={!!accountAction}
+                  onClick={() => setPasswordOpen(true)}
+                >
+                  Change password
+                </Button>
+              ) : (
+                <Button variant="outline" asChild>
+                  <a href="https://github.com/settings/security" target="_blank" rel="noreferrer">
+                    Change password on GitHub
+                  </a>
+                </Button>
+              )}
+              {email && emailSignIn && !emailVerified && (
+                <Button
+                  variant="outline"
+                  disabled={!!accountAction}
+                  onClick={() => void sendAccountEmail('verify')}
+                >
+                  {accountAction === 'verify' ? 'Sending...' : 'Resend verification code'}
+                </Button>
+              )}
+              {email && emailSignIn && (
                 <Button
                   variant="outline"
                   disabled={!!accountAction}
@@ -113,8 +157,8 @@ export default function Settings() {
                 >
                   {accountAction === 'reset' ? 'Sending...' : 'Send password reset link'}
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
             {accountMessage && (
               <p
                 className={accountMessage.error ? 'auth-error' : 'auth-notice'}
@@ -126,6 +170,7 @@ export default function Settings() {
           </div>
         </Card>
       )}
+      {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
       <Card className="settings-card">
         <CardHead title="Workspace preferences" description="Settings are saved in this browser." />
         <form
@@ -135,7 +180,7 @@ export default function Settings() {
             notify('Settings saved.')
           })}
         >
-          {!githubName && (
+          {!user && (
             <Field label="Display name">
               <input {...register('name')} aria-invalid={!!errors.name} />
             </Field>

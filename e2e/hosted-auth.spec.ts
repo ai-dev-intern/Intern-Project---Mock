@@ -89,15 +89,18 @@ test('creates an account, guides invalid logins, and remembers a successful sess
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {
   await page.route('**/mock-api', (route) => route.fulfill({ json: [] }))
-  await page.route('**/auth/v1/user', (route) =>
-    route.fulfill({
-      json: {
-        id: 'github-creator',
-        app_metadata: { provider: 'github' },
-        user_metadata: { full_name: 'Sample Full Name', user_name: 'github-creator' },
-      },
-    }),
-  )
+  const user = {
+    id: 'github-creator',
+    app_metadata: { provider: 'github' },
+    user_metadata: { full_name: 'Sample Full Name', user_name: 'github-creator', username: '' },
+  }
+  await page.route('**/auth/v1/user', (route) => {
+    if (route.request().method() === 'PUT') {
+      expect(route.request().postDataJSON()).toEqual({ data: { username: 'studio-creator' } })
+      user.user_metadata.username = 'studio-creator'
+    }
+    return route.fulfill({ json: user })
+  })
 
   await page.goto(
     '/auth/callback#access_token=test-github&refresh_token=test-refresh&expires_in=3600',
@@ -108,8 +111,15 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await page.reload()
   await expect(greeting).toBeVisible()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(page.getByLabel('GitHub profile')).toHaveValue('github-creator')
-  await expect(page.getByLabel('GitHub profile')).not.toBeEditable()
+  const username = page.getByLabel('Username')
+  await expect(username).toHaveValue('github-creator')
+  await username.fill('studio-creator')
+  await page.getByRole('button', { name: 'Save username' }).click()
+  await expect(page.getByText('Username updated.')).toBeVisible()
+  await expect(page.getByRole('link', { name: /studio-creator.*Workspace owner/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Change password on GitHub' })).toBeVisible()
+  await page.reload()
+  await expect(username).toHaveValue('studio-creator')
 })
 
 test('shows email account settings and completes password recovery', async ({ page }) => {
@@ -129,10 +139,26 @@ test('shows email account settings and completes password recovery', async ({ pa
     )
     await route.fulfill({ json: {} })
   })
+  await page.route('**/auth/v1/token?grant_type=password', async (route) => {
+    const credentials = route.request().postDataJSON()
+    expect(credentials.email).toBe(email)
+    if (credentials.password !== 'new-contentstudio-password') {
+      return route.fulfill({ status: 400, json: { error_code: 'invalid_credentials' } })
+    }
+    return route.fulfill({ json: { user } })
+  })
   await page.route('**/auth/v1/user', async (route) => {
     if (route.request().method() === 'PUT') {
       expect(route.request().headers().authorization).toBe('Bearer recovery-token')
-      expect(route.request().postDataJSON()).toEqual({ password: 'new-contentstudio-password' })
+      const attributes = route.request().postDataJSON()
+      if (attributes.current_password) {
+        expect(attributes).toEqual({
+          current_password: 'new-contentstudio-password',
+          password: 'changed-contentstudio-password',
+        })
+      } else {
+        expect(attributes).toEqual({ password: 'new-contentstudio-password' })
+      }
     }
     await route.fulfill({ json: user })
   })
@@ -162,4 +188,15 @@ test('shows email account settings and completes password recovery', async ({ pa
   await expect(page.getByText('Verified', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Send password reset link' }).click()
   await expect(page.getByText('Check your inbox for a password reset link.')).toBeVisible()
+  await page.getByRole('button', { name: 'Change password', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change password' })
+  await dialog.getByLabel('Current password').fill('incorrect-password')
+  await dialog.getByLabel('New password', { exact: true }).fill('changed-contentstudio-password')
+  await dialog.getByLabel('Confirm new password').fill('changed-contentstudio-password')
+  await dialog.getByRole('button', { name: 'Save new password' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Invalid email or password')
+  await dialog.getByLabel('Current password').fill('new-contentstudio-password')
+  await dialog.getByRole('button', { name: 'Save new password' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Password changed.')).toBeVisible()
 })

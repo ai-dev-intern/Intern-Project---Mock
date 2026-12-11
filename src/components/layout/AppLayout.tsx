@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Toasts } from '@/components/shared/ui'
 import { useAuth } from '@/app/AuthContext'
-import { auth, githubProfileName } from '@/services/auth'
+import { accountUsername, auth } from '@/services/auth'
 import { notifyError } from '@/stores/notifications'
 
 const groups = [
@@ -120,7 +120,7 @@ export default function AppLayout() {
   }))
   const entries = menu.flatMap((group) => group.items)
   const label = entries.find(({ path }) => path === pathname)?.label
-  const profileName = githubProfileName(session?.user) ?? name
+  const profileName = accountUsername(session?.user) ?? name
   const initials = profileName
     .trim()
     .split(/\s+/)

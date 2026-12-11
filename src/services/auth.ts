@@ -36,6 +36,11 @@ export function githubProfileName(user?: AuthUser): string | undefined {
   return username?.trim() ?? 'GitHub user'
 }
 
+export function accountUsername(user?: AuthUser): string | undefined {
+  const username = user?.user_metadata?.username
+  return (typeof username === 'string' && username.trim()) || githubProfileName(user)
+}
+
 const storageKey = 'contentstudio.auth.session'
 const emailKey = 'contentstudio.auth.lastEmail'
 const listeners = new Set<(session: AuthSession | null) => void>()
@@ -108,6 +113,19 @@ async function postAuth(path: string, body: object) {
     body: JSON.stringify(body),
   })
   return decode(response)
+}
+
+async function updateUser(session: AuthSession, attributes: object) {
+  const response = await fetch(authUrl('user'), {
+    method: 'PUT',
+    headers: {
+      apikey: config.supabaseAnonKey,
+      Authorization: 'Bearer ' + session.access_token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(attributes),
+  })
+  return (await decode(response)) as AuthUser
 }
 
 function callbackUrl() {
@@ -199,17 +217,29 @@ export const auth = {
   async resetPassword(password: string) {
     const session = await this.restore()
     if (!session?.recovery) throw new Error('Open a password reset link to continue.')
-    const response = await fetch(authUrl('user'), {
-      method: 'PUT',
-      headers: {
-        apikey: config.supabaseAnonKey,
-        Authorization: 'Bearer ' + session.access_token,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ password }),
-    })
-    const user = (await decode(response)) as AuthUser
+    const user = await updateUser(session, { password })
     emit({ ...session, user, recovery: false })
+  },
+  async updateUsername(username: string) {
+    const session = await this.restore()
+    if (!session || session.recovery) throw new Error('Log in before editing your username.')
+    const user = await updateUser(session, { data: { username } })
+    if (current === session) emit({ ...session, user })
+  },
+  async changePassword(currentPassword: string, password: string) {
+    const session = await this.restore()
+    if (!session?.user.email || session.recovery) {
+      throw new Error('Log in with an email account before changing your password.')
+    }
+    const proof = await postAuth('token?grant_type=password', {
+      email: session.user.email,
+      password: currentPassword,
+    })
+    if (proof.user?.id !== session.user.id || current !== session) {
+      throw new Error('Log in again before changing your password.')
+    }
+    const user = await updateUser(session, { current_password: currentPassword, password })
+    if (current === session) emit({ ...session, user })
   },
   async signInWithGitHub() {
     window.location.assign(
