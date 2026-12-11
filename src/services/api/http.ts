@@ -1,0 +1,72 @@
+import { auth } from '@/services/auth'
+import { generateVersions } from '@/services/ai/generate'
+import { ServiceError, type Services } from './contracts'
+
+/** Supabase Edge Function gateway; the browser sends only its public anon key and user JWT. */
+export function createGatewayAdapter(base: string, anonKey: string): Services {
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const session = await auth.restore().catch(() => null)
+    if (!session) throw new ServiceError(401, 'Sign in again to continue.', 'UNAUTHORIZED')
+    const response = await fetch(base.replace(/\/$/, ''), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: 'Bearer ' + session.access_token,
+      },
+      body: JSON.stringify({ method, path, body }),
+    }).catch(() => {
+      throw new ServiceError(503, 'Could not reach the configured ContentStudio gateway.')
+    })
+    const result = await response.json().catch(() => ({}))
+    if (response.status === 401)
+      throw new ServiceError(401, 'Your session has expired. Sign in again to continue.', 'UNAUTHORIZED')
+    if (!response.ok)
+      throw new ServiceError(
+        response.status,
+        typeof result.error === 'string' ? result.error : 'The configured gateway could not complete the request.',
+        typeof result.code === 'string' ? result.code : 'REQUEST_FAILED',
+      )
+    return result as T
+  }
+  const byId = (base: string, id: string) => base + '/' + encodeURIComponent(id)
+  return {
+    ai: {
+      generate: async (input) => generateVersions(input),
+      generateDescription: (input) => request('POST', '/ai/description', input),
+    },
+    help: { ask: (message, history) => request('POST', '/help', { message, history }) },
+    content: { update: (draft) => request('PUT', byId('/content', draft.id), draft) },
+    drafts: {
+      list: () => request('GET', '/drafts'),
+      save: (draft) => request('POST', '/drafts', draft),
+      remove: (id) => request('DELETE', byId('/drafts', id)),
+      duplicate: (id) => request('POST', byId('/drafts', id) + '/duplicate'),
+    },
+    platforms: {
+      list: () => request('GET', '/platforms'),
+      connect: (id) => request('POST', byId('/platforms', id) + '/connect'),
+      requestWordPressSite: (siteUrl) => request('POST', '/platforms/wordpress/site-requests', { siteUrl }),
+      listWordPressReviews: () => request('GET', '/platforms/wordpress/site-reviews'),
+      reviewWordPressSite: (site, status) => request('POST', '/platforms/wordpress/site-reviews', { hostname: site.hostname, expectedStatus: site.status, status }),
+      connectWordPress: (input) => request('POST', '/platforms/wordpress', input),
+      disconnect: (id) => request('DELETE', byId('/platforms', id) + '/connection'),
+    },
+    publishing: {
+      approve: (input) => request('POST', '/approval', input),
+      publish: (input) => request('POST', '/publishing', input),
+      history: () => request('GET', '/publishing/history'),
+      retry: (id) => request('POST', byId('/publishing', id) + '/retry'),
+    },
+    scheduling: {
+      schedule: (input) => request('POST', '/scheduling', input),
+      cancel: (id) => request('DELETE', byId('/scheduling', id)),
+      async processDue() {},
+    },
+    analytics: { overview: () => request('GET', '/analytics') },
+    readiness: {
+      evaluate: (platform, version, limit, audience) =>
+        request('POST', '/readiness', { platform, version, limit, audience }),
+    },
+  }
+}

@@ -1,0 +1,582 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import {
+  CalendarClock,
+  Check,
+  ChevronLeft,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  PenLine,
+  RotateCcw,
+  Save,
+  Send,
+  Sparkles,
+} from 'lucide-react'
+import {
+  Card,
+  CardHead,
+  Field,
+  PageHeader,
+  PlatformIcon,
+  ResourceStatus,
+} from '@/components/shared/ui'
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { config } from '@/app/config'
+import { platformInfo } from '@/constants/platforms'
+import {
+  PlatformOptions,
+  PlatformPreview,
+  VersionEditor,
+} from '@/features/platforms/PlatformEditor'
+import { ReadinessPanel } from '@/features/readiness/ReadinessPanel'
+import { useResource } from '@/hooks/useResource'
+import { repository, services } from '@/services'
+import { descriptionField } from '@/services/ai/description'
+import { notify, notifyError } from '@/stores/notifications'
+import { useDeveloper } from '@/stores/developer'
+import { useWorkspace } from '@/stores/workspace'
+import {
+  createDraft,
+  platforms,
+  type Draft,
+  type Platform,
+  type Readiness,
+  type Version,
+} from '@/types/content'
+import { exportText } from '@/utils/content'
+import { GenerationSettings } from './GenerationSettings'
+import { DescriptionControls } from './DescriptionControls'
+
+type GenerationChange = {
+  before: Draft['versions']
+  generated: Partial<Draft['versions']>
+}
+
+export default function Composer() {
+  const [query] = useSearchParams()
+  const draftId = query.get('draft')
+  const idea = query.get('idea')
+  if (draftId) return <ExistingDraft key={draftId} id={draftId} />
+  return <NewDraft key={idea ?? 'new'} idea={idea} />
+}
+function NewDraft({ idea }: { idea: string | null }) {
+  const [initial] = useState(() =>
+    createDraft(idea ? repository.read().ideas.find((item) => item.id === idea)?.text : ''),
+  )
+  return <Editor initial={initial} />
+}
+function ExistingDraft({ id }: { id: string }) {
+  const resource = useResource(services.drafts.list)
+  const draft = resource.data?.find((item) => item.id === id)
+  if (draft) return <Editor initial={draft} existing />
+  if (resource.loading || resource.error) return <ResourceStatus {...resource} />
+  return (
+    <Card>
+      <CardHead title="Draft not found" description="This draft may have been removed." />
+      <Button asChild variant="outline">
+        <Link to="/drafts">Back to drafts</Link>
+      </Button>
+    </Card>
+  )
+}
+function Editor({ initial, existing = false }: { initial: Draft; existing?: boolean }) {
+  const [draft, setDraft] = useState(initial)
+  const [active, setActive] = useState<Platform>(initial.selected[0] ?? 'linkedin')
+  const [sync, setSync] = useState(existing ? 'Saved' : 'New draft')
+  const [busy, setBusy] = useState('')
+  const [pending, setPending] = useState<'publish' | 'schedule' | null>(null)
+  const [approved, setApproved] = useState(false)
+  const [scheduled, setScheduled] = useState('')
+  const [readiness, setReadiness] = useState<Partial<Record<Platform, Readiness>>>({})
+  const [previous, setPrevious] = useState<GenerationChange[]>([])
+  const revision = useRef(0)
+  const saved = useRef(existing ? initial.updatedAt : '')
+  const { current: autosave } = useRef<{ pending?: Draft }>({})
+  const accounts = useResource(services.platforms.list)
+  const { name, linkedinLimit } = useWorkspace()
+  const flags = useDeveloper((state) => state.flags)
+  const navigate = useNavigate()
+  const version = draft.versions[active]
+  const update = (patch: Partial<Draft>) =>
+    setDraft((state) => ({
+      ...state,
+      ...patch,
+      updatedAt: new Date(Math.max(Date.now(), Date.parse(state.updatedAt) + 1)).toISOString(),
+    }))
+  function changeVersion(platform: Platform, patch: Partial<Version>) {
+    setDraft((state) => ({
+      ...state,
+      versions: { ...state.versions, [platform]: { ...state.versions[platform], ...patch } },
+      updatedAt: new Date(Math.max(Date.now(), Date.parse(state.updatedAt) + 1)).toISOString(),
+    }))
+    setReadiness((state) => ({ ...state, [platform]: undefined }))
+  }
+  async function run(label: string, action: () => Promise<void>) {
+    setBusy(label)
+    try {
+      await action()
+    } catch (error) {
+      notifyError(error)
+    } finally {
+      setBusy('')
+    }
+  }
+  useEffect(() => {
+    if (draft === initial || draft.updatedAt === saved.current) return
+    if (
+      !draft.idea.trim() &&
+      !platforms.some((platform) => exportText(platform, draft.versions[platform]).trim()) &&
+      !saved.current
+    )
+      return
+    autosave.pending = draft
+    let current = true
+    const timer = setTimeout(() => {
+      setSync('Saving…')
+      const service = saved.current ? services.content.update : services.drafts.save
+      void service(draft)
+        .then(() => {
+          if (current) {
+            saved.current = draft.updatedAt
+            autosave.pending = undefined
+            setSync('Saved')
+          }
+        })
+        .catch(() => {
+          if (current) setSync('Autosave failed')
+        })
+    }, 950)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [autosave, draft, initial])
+  useEffect(
+    () => () => {
+      const pending = autosave.pending
+      if (pending) void services.drafts.save(pending).catch(notifyError)
+    },
+    [autosave],
+  )
+  function selectPlatform(platform: Platform) {
+    if (draft.selected.includes(platform)) {
+      const selected = draft.selected.filter((item) => item !== platform)
+      if (active === platform) setActive(selected[0] ?? 'linkedin')
+      update({ selected })
+    } else {
+      setActive(platform)
+      update({ selected: [...draft.selected, platform] })
+    }
+  }
+  async function generate(targets: Platform[]) {
+    await run('generation', async () => {
+      const generated = await services.ai.generate({
+        idea: draft.idea,
+        targets,
+        draft,
+        revision: revision.current,
+      })
+      revision.current++
+      setPrevious((stack) => [...stack.slice(-9), { before: draft.versions, generated }])
+      update({ versions: { ...draft.versions, ...generated } })
+      setReadiness({})
+      notify(
+        'Generated ' +
+          targets.length +
+          (targets.length === 1 ? ' platform version.' : ' platform versions.'),
+      )
+    })
+  }
+  function undo() {
+    const change = previous.at(-1)
+    if (change) {
+      const versions = { ...draft.versions }
+      for (const platform of platforms) {
+        const generated = change.generated[platform]
+        if (!generated) continue
+        const before = change.before[platform]
+        const current = versions[platform]
+        versions[platform] = {
+          ...current,
+          ...Object.fromEntries(
+            (Object.keys(generated) as (keyof Version)[])
+              .filter((key) => current[key] === generated[key])
+              .map((key) => [key, before[key]]),
+          ),
+        }
+      }
+      update({ versions })
+      setPrevious((stack) => stack.slice(0, -1))
+      setReadiness({})
+      notify('Restored the previous versions.')
+    }
+  }
+  function save() {
+    void run('save', async () => {
+      await services.drafts.save(draft)
+      saved.current = draft.updatedAt
+      autosave.pending = undefined
+      setSync('Saved')
+      notify('Draft saved.')
+    })
+  }
+  function openApproval(action: 'publish' | 'schedule') {
+    setApproved(false)
+    setPending(action)
+  }
+  function submit() {
+    if (!pending || !approved) return
+    void run('submit', async () => {
+      const input = {
+        draft,
+        approved,
+        linkedinLimit,
+        scheduledFor: scheduled ? new Date(scheduled).toISOString() : undefined,
+      }
+      await services.publishing.approve(input)
+      const results =
+        pending === 'publish'
+          ? await services.publishing.publish(input)
+          : await services.scheduling.schedule(input)
+      const failures = results.filter((item) => item.status === 'Failed').length
+      notify(
+        failures
+          ? results.length -
+              failures +
+              ' succeeded, ' +
+              failures +
+              ' failed. See publishing history.'
+          : pending === 'publish'
+            ? config.mock
+              ? 'Simulated publishing complete.'
+              : 'Publishing complete.'
+            : 'Posts scheduled.',
+        failures ? 'error' : 'success',
+      )
+      setPending(null)
+      void navigate('/history')
+    })
+  }
+  const hasContent =
+    !!draft.idea.trim() ||
+    platforms.some((platform) => exportText(platform, draft.versions[platform]).trim())
+  return (
+    <div className="flow composer">
+      <PageHeader
+        title="Create Post"
+        description="Write, adapt, and review one idea across your platforms."
+      >
+        <Button variant="outline" asChild>
+          <Link to="/drafts">
+            <ChevronLeft size={16} /> Drafts
+          </Link>
+        </Button>
+        <Button variant="outline" disabled={!!busy || !hasContent} onClick={save}>
+          <Save size={16} /> Save draft
+        </Button>
+      </PageHeader>
+      <div className="composer-grid">
+        <Card className="composer-rail">
+          <CardHead title="Platforms" description="Choose where this post will go." />
+          <fieldset disabled={!!busy} className="platform-selects">
+            {platforms.map((platform) => (
+              <label
+                className={
+                  'platform-option' + (draft.selected.includes(platform) ? ' selected' : '')
+                }
+                key={platform}
+              >
+                <PlatformIcon platform={platform} />
+                <span>
+                  <strong>{platformInfo[platform].label}</strong>
+                  <small>{platformInfo[platform].description}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.selected.includes(platform)}
+                  onChange={() => selectPlatform(platform)}
+                  aria-label={platformInfo[platform].label}
+                />
+              </label>
+            ))}
+          </fieldset>
+          {!!draft.selected.length && (
+            <fieldset disabled={!!busy} className="rail-options">
+              <div className="rail-title">
+                <h3>{platformInfo[active].label} settings</h3>
+              </div>
+              <ResourceStatus {...accounts} />
+              <PlatformOptions
+                platform={active}
+                version={version}
+                accounts={accounts.data ?? []}
+                onChange={(patch) => changeVersion(active, patch)}
+              />
+            </fieldset>
+          )}
+        </Card>
+        <Card className="composer-editor">
+          <CardHead
+            title="Content editor"
+            description="Add the facts and points you want to cover. Generate content arranges those notes into template drafts you can edit."
+          >
+            <span className="sync-state" role="status">
+              {sync === 'Saved' ? <Check size={14} /> : <FileText size={14} />}
+              {sync}
+            </span>
+          </CardHead>
+          <fieldset disabled={!!busy} className="form-stack">
+            <Field label="Your idea">
+              <textarea
+                rows={4}
+                value={draft.idea}
+                onChange={(event) => update({ idea: event.target.value })}
+                placeholder="What do you want to share? Add context, lessons, or notes to work from."
+              />
+            </Field>
+            {flags.intelligence && (
+              <details className="generation-details">
+                <summary>
+                  <Sparkles size={15} /> Generation preferences · {platformInfo[active].label}
+                </summary>
+                <GenerationSettings
+                  value={draft.settings[active]}
+                  onChange={(value) => {
+                    update({ settings: { ...draft.settings, [active]: value } })
+                    setReadiness((state) => ({ ...state, [active]: undefined }))
+                  }}
+                />
+              </details>
+            )}
+            {flags.intelligence && (
+              <div className="actions editor-actions">
+                <Button
+                  disabled={!draft.selected.length || !draft.idea.trim()}
+                  onClick={() => void generate(draft.selected)}
+                >
+                  <Sparkles size={16} />
+                  {busy === 'generation' ? 'Generating…' : 'Generate content'}
+                </Button>
+                {!!previous.length && (
+                  <Button variant="outline" onClick={undo}>
+                    <RotateCcw size={15} /> Undo generation
+                  </Button>
+                )}
+              </div>
+            )}
+          </fieldset>
+          {!draft.selected.length ? (
+            <div className="editor-empty">
+              <PenLine size={19} />
+              <span>Select a platform to open its editor.</span>
+            </div>
+          ) : (
+            <>
+              <div className="tabs" role="group" aria-label="Platform versions">
+                {draft.selected.map((platform) => (
+                  <button
+                    className={active === platform ? 'active' : ''}
+                    aria-pressed={active === platform}
+                    key={platform}
+                    onClick={() => setActive(platform)}
+                    disabled={!!busy}
+                  >
+                    {platformInfo[platform].label}
+                  </button>
+                ))}
+              </div>
+              <fieldset disabled={!!busy}>
+                <VersionEditor
+                  key={active}
+                  platform={active}
+                  version={version}
+                  onChange={(patch) => changeVersion(active, patch)}
+                  limit={linkedinLimit}
+                  descriptionControls={flags.intelligence && (
+                    <DescriptionControls
+                      draft={draft}
+                      platform={active}
+                      apply={(description) => changeVersion(active, { [descriptionField(active)]: description })}
+                    />
+                  )}
+                />
+                <div className="actions editor-actions">
+                  {flags.intelligence && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!draft.idea.trim()}
+                      onClick={() => void generate([active])}
+                    >
+                      <RotateCcw size={14} /> Regenerate {platformInfo[active].label}
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!exportText(active, version)}
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(exportText(active, version))
+                        .then(() => notify('Content copied.'))
+                        .catch(notifyError)
+                    }}
+                  >
+                    <Copy size={14} /> Copy
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!exportText(active, version)}
+                    onClick={() => {
+                      const url = URL.createObjectURL(
+                        new Blob([exportText(active, version)], { type: 'text/markdown' }),
+                      )
+                      const link = document.createElement('a')
+                      link.href = url
+                      link.download = active + '-post.md'
+                      link.click()
+                      setTimeout(() => URL.revokeObjectURL(url), 1000)
+                    }}
+                  >
+                    <Download size={14} /> Export
+                  </Button>
+                </div>
+              </fieldset>
+            </>
+          )}
+        </Card>
+        <Card className="composer-rail">
+          <CardHead
+            title="Live preview"
+            description={
+              draft.selected.length
+                ? platformInfo[active].label + ' version'
+                : 'Select a platform to preview'
+            }
+          >
+            <Eye size={18} className="muted" />
+          </CardHead>
+          {!!draft.selected.length && (
+            <>
+              <PlatformPreview platform={active} version={version} name={name} />
+              {flags.readiness && (
+                <ReadinessPanel
+                  result={readiness[active]}
+                  busy={!!busy}
+                  onRun={() =>
+                    void run('check', async () => {
+                      const result = await services.readiness.evaluate(
+                        active,
+                        version,
+                        linkedinLimit,
+                        draft.settings[active].audience,
+                      )
+                      setReadiness((state) => ({ ...state, [active]: result }))
+                    })
+                  }
+                />
+              )}
+            </>
+          )}
+          <div className="publish-actions">
+            {flags.publishing && (
+              <Button
+                disabled={!!busy || !draft.selected.length}
+                onClick={() => openApproval('publish')}
+              >
+                <Send size={16} /> {config.mock ? 'Simulate publish' : 'Publish'}
+              </Button>
+            )}
+            {flags.scheduling && (
+              <Button
+                variant="outline"
+                disabled={!!busy || !draft.selected.length}
+                onClick={() => openApproval('schedule')}
+              >
+                <CalendarClock size={16} /> Schedule post
+              </Button>
+            )}
+          </div>
+        </Card>
+      </div>
+      <Dialog
+        open={!!pending}
+        onOpenChange={(open) => {
+          if (!open && busy !== 'submit') setPending(null)
+        }}
+        title={
+          pending === 'schedule'
+            ? 'Schedule this post'
+            : config.mock
+              ? 'Confirm simulated publishing'
+              : 'Confirm publishing'
+        }
+        description={
+          (config.mock ? 'This workflow is simulated. ' : '') +
+          'Review and approve the selected platform versions.'
+        }
+      >
+        <form
+          className="form-stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          <div className="approval-platforms">
+            {draft.selected.map((platform) => (
+              <div key={platform}>
+                <PlatformIcon platform={platform} small />
+                {platformInfo[platform].label}
+              </div>
+            ))}
+          </div>
+          {pending === 'schedule' && (
+            <Field
+              label="Publish date and time"
+              hint="Time is interpreted in your device’s local timezone."
+            >
+              <input
+                type="datetime-local"
+                required
+                value={scheduled}
+                onChange={(event) => setScheduled(event.target.value)}
+              />
+            </Field>
+          )}
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={approved}
+              onChange={(event) => setApproved(event.target.checked)}
+            />{' '}
+            I reviewed and approve these versions.
+          </label>
+          <div className="dialog-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy === 'submit'}
+              onClick={() => setPending(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!approved || busy === 'submit'}>
+              {busy === 'submit'
+                ? 'Submitting…'
+                : pending === 'schedule'
+                  ? 'Confirm schedule'
+                  : config.mock
+                    ? 'Confirm simulated publish'
+                    : 'Confirm publish'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  )
+}

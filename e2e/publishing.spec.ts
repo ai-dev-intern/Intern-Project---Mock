@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test'
+
+test('dashboard to independent versions and simulated publishing', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Publishing Activity' })).toBeVisible()
+  await page.getByRole('link', { name: 'Create Post', exact: true }).first().click()
+  await page
+    .getByLabel('Your idea')
+    .fill(
+      'I simplified code review by introducing a short checklist. Our next step is documenting trade-offs.',
+    )
+  await page.getByRole('checkbox', { name: 'LinkedIn' }).check()
+  await page.getByRole('checkbox', { name: 'Reddit' }).check()
+  await page.getByRole('checkbox', { name: 'Blog' }).check()
+  await page.getByRole('button', { name: 'Generate content', exact: true }).click()
+  const tabs = page.getByRole('group', { name: 'Platform versions' })
+  await expect(page.getByLabel('Article title')).toHaveValue(/I simplified/)
+  await tabs.getByRole('button', { name: 'LinkedIn' }).click()
+  await page.getByLabel('Opening hook').fill('My independently edited LinkedIn hook')
+  await tabs.getByRole('button', { name: 'Reddit' }).click()
+  await expect(page.getByLabel('Post title')).toHaveValue(/I simplified/)
+  await page.getByLabel('Post title').fill('How do you keep code reviews focused?')
+  await tabs.getByRole('button', { name: 'Blog' }).click()
+  await expect(page.getByLabel('Article title')).toHaveValue(/I simplified/)
+  await tabs.getByRole('button', { name: 'LinkedIn' }).click()
+  await expect(page.getByLabel('Opening hook')).toHaveValue('My independently edited LinkedIn hook')
+  await page.getByRole('button', { name: 'Evaluate readiness' }).click()
+  await expect(page.getByRole('heading', { name: 'Deterministic validation' })).toBeVisible()
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page.getByText('Draft saved.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Simulate publish' }).click()
+  await expect(page.getByRole('button', { name: 'Confirm simulated publish' })).toBeDisabled()
+  await page.getByRole('checkbox', { name: /I reviewed/ }).check()
+  await page.getByRole('button', { name: 'Confirm simulated publish' }).click()
+  await expect(page).toHaveURL(/\/history$/)
+  await expect(page.getByText('How do you keep code reviews focused?')).toBeVisible()
+  await expect(page.getByText('Simulated published', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('How do you keep code reviews focused?')).toBeVisible()
+  await page.getByRole('link', { name: 'Drafts', exact: true }).click()
+  await expect(page.getByRole('link', { name: /I simplified code review/ })).toBeVisible()
+})
+
+test('developer simulator reports partial publishing and supports retry', async ({ page }) => {
+  await page.goto('/developer')
+  await page.getByLabel('Response scenario').selectOption('Partial publishing failure')
+  await page.getByRole('link', { name: 'Create Post', exact: true }).click()
+  await page
+    .getByLabel('Your idea')
+    .fill('An experiment in testing partial results. We tracked the result per platform.')
+  await page.getByRole('checkbox', { name: 'LinkedIn' }).check()
+  await page.getByRole('checkbox', { name: 'Reddit' }).check()
+  await page.getByRole('button', { name: 'Generate content', exact: true }).click()
+  await expect(page.getByLabel('Post title')).toHaveValue(/An experiment/)
+  await page.getByRole('button', { name: 'Simulate publish' }).click()
+  await page.getByRole('checkbox', { name: /I reviewed/ }).check()
+  await page.getByRole('button', { name: 'Confirm simulated publish' }).click()
+  await expect(page.getByText('Simulated platform rejection.')).toBeVisible()
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByText('Retry published successfully.')).toBeVisible()
+})
+
+test('mobile navigation, theme switching, and keyboard search', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await page.getByRole('link', { name: 'Idea Bank' }).click()
+  await expect(page.getByRole('heading', { name: 'Idea Bank', exact: true })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await page.getByLabel('Find a page').fill('Settings')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+})
+
+test('interview drafts can be edited, scheduled, and cancelled', async ({ page }) => {
+  await page.goto('/studio')
+  await page.getByLabel('What did you accomplish?').fill('I documented our team’s release process.')
+  for (let step = 0; step < 6; step++)
+    await page.getByRole('button', { name: 'Next question' }).click()
+  await page.getByLabel('Who is this for?').fill('New team members')
+  await page.getByRole('button', { name: 'Generate from interview' }).click()
+  await expect(page.getByLabel('Main post')).toHaveValue('I documented our team’s release process.')
+
+  await page.getByRole('button', { name: 'Schedule post' }).click()
+  const scheduled = new Date()
+  scheduled.setDate(scheduled.getDate() + 2)
+  scheduled.setHours(16, 0, 0, 0)
+  const day = String(scheduled.getDate()).padStart(2, '0')
+  const month = String(scheduled.getMonth() + 1).padStart(2, '0')
+  await page
+    .getByLabel('Publish date and time')
+    .fill(scheduled.getFullYear() + '-' + month + '-' + day + 'T16:00')
+  await page.getByRole('checkbox', { name: /I reviewed/ }).check()
+  await page.getByRole('button', { name: 'Confirm schedule' }).click()
+  await expect(page.getByText('Posts scheduled.', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Content Calendar' })).toBeVisible()
+  const labels = await page.evaluate(
+    (date) => {
+      const scheduled = new Date(date + 'T12:00:00')
+      return {
+        day: scheduled.toLocaleDateString(),
+        month: scheduled.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+      }
+    },
+    scheduled.getFullYear() + '-' + month + '-' + day,
+  )
+  const expectedMonth = labels.month
+  if (!(await page.getByRole('heading', { name: expectedMonth }).isVisible())) {
+    await page.getByRole('button', { name: 'Next month' }).click()
+  }
+  await page
+    .getByRole('button', {
+      name: new RegExp('^' + labels.day.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ','),
+    })
+    .click()
+  const platformEntry = page
+    .locator('.calendar-entry')
+    .filter({ hasText: 'I documented our team’s release process' })
+    .first()
+  await platformEntry.getByRole('button', { name: 'Cancel scheduled post' }).click()
+  await page.getByRole('button', { name: 'Cancel post', exact: true }).click()
+  await expect(page.getByText('Scheduled post cancelled.', { exact: true })).toBeVisible()
+})
