@@ -553,7 +553,7 @@ kbd {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 12px 28px;
 }
 .site-footer a,
 .info-back-link {
@@ -699,6 +699,9 @@ kbd {
   margin-bottom: 17px;
   display: grid;
   gap: 3px;
+}
+.nav-group:last-child {
+  gap: 8px;
 }
 .nav-label {
   color: var(--muted);

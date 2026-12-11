@@ -5,13 +5,20 @@ import { config } from '@/app/config'
 const pages = {
   '/about-us': {
     title: 'About Us',
-    description: `A little about ${config.name}.`,
+    description: `One workspace for planning, creating, and managing your publishing workflow.`,
     sections: [
       {
-        title: 'Create and manage content in one place',
+        title: 'What we do',
         paragraphs: [
-          `${config.name} helps creators plan, draft, refine, and organize content for their publishing workflow.`,
-          'Use the workspace to manage drafts, ideas, connected platforms, and publishing activity.',
+          `${config.name} brings the everyday work of content publishing into one workspace. Capture ideas, draft posts, refine versions for different channels, and keep track of what is ready to publish.`,
+          'The workspace is designed to make the process easier to follow, from the first idea through review and publishing activity.',
+        ],
+      },
+      {
+        title: 'How the workspace helps',
+        paragraphs: [
+          'Use the Idea Bank to collect topics, Drafts to keep work in progress, and the content editor to prepare posts. Connected Platforms and Publishing History help you review destinations and activity.',
+          'Available features depend on how this installation is configured. Some integrations may run in demonstration or preview mode.',
         ],
       },
     ],
@@ -23,8 +30,15 @@ const pages = {
       {
         title: 'Get support',
         paragraphs: [
-          'Open the Help widget in the lower right corner of the screen to ask a question. Include the page you were using and what happened so the issue is easier to investigate.',
-          'For account or publishing issues, avoid sharing passwords, access tokens, or other secret credentials in a support message.',
+          'Open the Help widget in the lower right corner to ask a question. Describe what you were trying to do, which page you were on, and what happened. Include the exact error text when available.',
+          'For publishing problems, include the destination platform and whether the post was a draft, scheduled, or already submitted. Do not include passwords, access tokens, application passwords, or other secret credentials.',
+        ],
+      },
+      {
+        title: 'Before contacting support',
+        paragraphs: [
+          'Check Connected Platforms to confirm the destination is connected, then review Publishing History for the status and any reported error. If the issue continues, send those non-sensitive details through the Help widget.',
+          'Support availability and response times are set by the operator of this workspace.',
         ],
       },
     ],
@@ -36,9 +50,15 @@ const pages = {
       {
         title: 'Getting started',
         paragraphs: [
-          'Create a post to draft content, save unfinished work in Drafts, and use the Calendar or Publishing History to review publishing activity when those features are enabled.',
-          'Visit Connected Platforms to review available publishing integrations. Some integrations may be in preview or demonstration mode.',
-          'For a specific question, open the Help widget in the lower right corner.',
+          'Start in Create Post to write or refine content. Save unfinished work as a draft, then return to Drafts to continue editing. Use the Idea Bank to keep a list of topics to work on later.',
+          'Before publishing, select the destination and review the final content. Check Connected Platforms for connection status and Publishing History for submission results. Calendar and scheduling options appear when enabled.',
+        ],
+      },
+      {
+        title: 'If something goes wrong',
+        paragraphs: [
+          'Open Publishing History and read the status and error details. Confirm the connected account is still authorized and that the destination accepts the content you are trying to publish. Avoid retrying if the platform may already have accepted the post; first check the destination itself.',
+          'Some features may be in preview or demonstration mode and may not publish to a live account. For help, open the widget in the lower right and share the page, destination, and non-sensitive error details.',
         ],
       },
     ],
@@ -50,15 +70,22 @@ const pages = {
       {
         title: 'Use of the service',
         paragraphs: [
-          `Use ${config.name} lawfully and only with accounts and content you are authorized to manage. You are responsible for reviewing generated or edited content before publishing it.`,
-          'You are responsible for complying with the terms and policies of any third-party platform you connect, and for the content and timing of posts published through your accounts.',
+          `Use ${config.name} lawfully and only with accounts and content you are authorized to manage. Keep your sign-in details secure and tell the workspace operator if you believe your account has been used without permission.`,
+          'You retain responsibility for the content you create, upload, schedule, or publish. Review drafts, generated suggestions, links, claims, and media before use; the workspace does not guarantee that content is accurate, original, suitable, or compliant with your obligations.',
         ],
       },
       {
-        title: 'Availability and changes',
+        title: 'Connected services and publishing',
         paragraphs: [
-          'Features and integrations may change or be unavailable. Keep your own copies of important content and review scheduled posts before they publish.',
-          'These terms are general product guidance. The service owner should review and adapt them for the applicable organization and jurisdiction before public launch.',
+          'When you connect a third-party platform, you authorize the workspace to use the permissions you grant to provide the integration. The platform may apply its own terms, limits, review processes, and privacy practices.',
+          'You are responsible for selecting the destination and checking scheduled posts. Delivery can be delayed, rejected, duplicated, or interrupted by network, account, or third-party service issues. Verify important posts on the destination platform.',
+        ],
+      },
+      {
+        title: 'Availability and changes to these terms',
+        paragraphs: [
+          'Features may change, be limited, or become unavailable. Keep copies of important material and do not rely on the service as your only archive. The operator may update these terms and should publish the effective date and a way to contact them.',
+          'This is starter copy for the product. The service owner must add the legal entity, governing jurisdiction, dispute process, warranty and liability terms, and any other terms required for the service before public launch.',
         ],
       },
     ],
@@ -70,15 +97,22 @@ const pages = {
       {
         title: 'Information used by the workspace',
         paragraphs: [
-          'The workspace may process account details, drafts, ideas, publishing history, and information needed to connect third-party platforms. The specific information stored depends on the features enabled and the services configured by the operator.',
-          'Connected platform data is used to provide the integration features you choose to use. Review the permissions requested by each platform before connecting an account.',
+          'Depending on the installation and features you use, the workspace may process your sign-in details and profile name, drafts and ideas, publishing history, and information needed to connect a platform account. Do not put sensitive personal information into post drafts unless it is needed.',
+          'When you use optional AI or publishing integrations, relevant prompts, content, or account data may be sent to the configured provider to complete that action. Review the provider and its terms before using the feature; the operator should list the actual providers here.',
         ],
       },
       {
-        title: 'Your choices and questions',
+        title: 'Storage, sharing, and your choices',
         paragraphs: [
-          'You can disconnect integrations you no longer want to use. For questions about access, deletion, retention, or the systems hosting your information, contact the operator using the Help widget.',
-          'This overview is a starting point and should be completed by the service owner with accurate hosting, retention, contact, and jurisdiction details before public launch.',
+          'Information may be stored by the hosting and service providers configured by the operator, and shared with a platform when you choose to connect or publish to it. Disconnecting an integration stops future use through that connection but may not remove data already held by the third-party platform.',
+          'Ask the workspace operator about access, correction, export, or deletion of your information. The operator must specify retention periods, security practices, data-hosting locations, privacy contact details, and any rights that apply in your location.',
+        ],
+      },
+      {
+        title: 'Policy updates',
+        paragraphs: [
+          'The operator should update this page when the service or its data practices change and show the date the policy takes effect.',
+          'This is a product-specific starting draft, not a complete legal privacy notice. The service owner must verify it against the actual data flows, providers, retention settings, and applicable laws before public launch.',
         ],
       },
     ],
