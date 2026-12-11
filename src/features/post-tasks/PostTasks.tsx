@@ -12,13 +12,20 @@ import './PostTasks.css'
 const filters = ['Open', 'Completed', 'All'] as const
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 
+function todayDate() {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
 export default function PostTasks() {
   const [query, setQuery] = useSearchParams()
   const [tasks, setTasks] = useState(() => repository.read().postTasks)
   const [filter, setFilter] = useState<(typeof filters)[number]>('Open')
   const [editing, setEditing] = useState<PostTask>()
   const [removing, setRemoving] = useState<PostTask>()
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ field: 'topic' | 'dueDate'; message: string }>()
   const completed = tasks.filter((task) => task.completed).length
   const visible = tasks.filter(
     (task) => filter === 'All' || task.completed === (filter === 'Completed'),
@@ -34,7 +41,7 @@ export default function PostTasks() {
 
   function closeForm() {
     setEditing(undefined)
-    setError('')
+    setError(undefined)
     if (query.has('new')) setQuery({}, { replace: true })
   }
 
@@ -43,19 +50,28 @@ export default function PostTasks() {
     const form = new FormData(event.currentTarget)
     const text = String(form.get('topic')).trim()
     if (!text) {
-      setError('Enter a post topic.')
+      setError({ field: 'topic', message: 'Enter a post topic.' })
+      return
+    }
+    const dueDate = String(form.get('dueDate'))
+    if (dueDate && dueDate < todayDate()) {
+      setError({ field: 'dueDate', message: 'Choose today or a future due date.' })
       return
     }
     const details = {
       text,
       notes: String(form.get('notes')).trim() || undefined,
-      dueDate: String(form.get('dueDate')) || undefined,
+      dueDate: dueDate || undefined,
     }
     try {
       if (editing) {
-        updateTasks((current) =>
-          current.map((task) => (task.id === editing.id ? { ...task, ...details } : task)),
-        )
+        updateTasks((current) => {
+          const task = current.find((item) => item.id === editing.id)
+          if (!task || task.completed) {
+            throw new Error('This task is no longer open for editing.')
+          }
+          return current.map((item) => (item.id === task.id ? { ...item, ...details } : item))
+        })
       } else {
         const task = { id: crypto.randomUUID(), ...details, completed: false }
         updateTasks((current) => [task, ...current])
@@ -140,14 +156,16 @@ export default function PostTasks() {
                       Start draft <ArrowUpRight size={14} />
                     </Link>
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Edit ${task.text}`}
-                    onClick={() => setEditing(task)}
-                  >
-                    <Pencil size={16} />
-                  </Button>
+                  {!task.completed && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit ${task.text}`}
+                      onClick={() => setEditing(task)}
+                    >
+                      <Pencil size={16} />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
@@ -188,21 +206,28 @@ export default function PostTasks() {
                 defaultValue={editing?.text}
                 required
                 maxLength={800}
-                aria-invalid={!!error}
-                aria-describedby={error ? 'post-task-error' : undefined}
+                aria-invalid={error?.field === 'topic'}
+                aria-describedby={error?.field === 'topic' ? 'post-task-error' : undefined}
               />
             </Field>
-            {error && (
-              <small id="post-task-error" className="text-danger" role="alert">
-                {error}
-              </small>
-            )}
             <Field label="Notes (optional)">
               <textarea name="notes" rows={4} maxLength={2000} defaultValue={editing?.notes} />
             </Field>
             <Field label="Due date (optional)">
-              <input type="date" name="dueDate" defaultValue={editing?.dueDate} />
+              <input
+                type="date"
+                name="dueDate"
+                min={todayDate()}
+                defaultValue={editing?.dueDate}
+                aria-invalid={error?.field === 'dueDate'}
+                aria-describedby={error?.field === 'dueDate' ? 'post-task-error' : undefined}
+              />
             </Field>
+            {error && (
+              <small id="post-task-error" className="text-danger" role="alert">
+                {error.message}
+              </small>
+            )}
             <div className="dialog-actions">
               <Button type="button" variant="outline" onClick={closeForm}>
                 Cancel
