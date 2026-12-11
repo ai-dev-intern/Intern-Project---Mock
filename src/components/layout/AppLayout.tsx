@@ -5,7 +5,9 @@ import {
   ArrowDownLeft,
   ArrowRight,
   Bell,
+  Building2,
   CalendarDays,
+  CircleHelp,
   ChevronDown,
   ChevronsUpDown,
   Command,
@@ -15,6 +17,7 @@ import {
   Lightbulb,
   LogOut,
   Menu,
+  Mail,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,9 +25,11 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   SquareTerminal,
   Sun,
+  Scale,
   X,
 } from 'lucide-react'
 import { config } from '@/app/config'
@@ -64,6 +69,24 @@ const groups = [
       { path: '/developer', label: 'Developer Tools', icon: SquareTerminal },
     ],
   },
+  {
+    name: 'Information',
+    items: [
+      { path: '/about-us', label: 'About Us', icon: Building2 },
+      { path: '/contact-us', label: 'Contact Us', icon: Mail },
+      { path: '/help', label: 'Help', icon: CircleHelp },
+      { path: '/terms-and-conditions', label: 'Terms and Conditions', icon: Scale },
+      { path: '/privacy-policy', label: 'Privacy Policy', icon: ShieldCheck },
+    ],
+  },
+]
+
+const footerLinks = [
+  { path: '/about-us', label: 'About Us' },
+  { path: '/contact-us', label: 'Contact Us' },
+  { path: '/help', label: 'Help' },
+  { path: '/terms-and-conditions', label: 'Terms and Conditions' },
+  { path: '/privacy-policy', label: 'Privacy Policy' },
 ]
 export default function AppLayout() {
   const { theme, name, collapsed, update } = useWorkspace()
@@ -275,6 +298,16 @@ export default function AppLayout() {
         <main id="main-content" className="main-content">
           <Outlet />
         </main>
+        <footer className="site-footer">
+          <nav aria-label="Information and policies">
+            {footerLinks.map(({ path, label }) => (
+              <Link key={path} to={path}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <small>© {new Date().getFullYear()} {config.name}</small>
+        </footer>
       </div>
       <Dialog
         open={searchOpen}

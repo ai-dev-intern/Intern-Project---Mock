@@ -20,6 +20,7 @@ const Integrations = lazy(() => import('@/features/platforms/Integrations'))
 const Ideas = lazy(() => import('@/features/idea-bank/Ideas'))
 const Analytics = lazy(() => import('@/features/analytics/Analytics'))
 const Settings = lazy(() => import('@/features/settings/Settings'))
+const InfoPage = lazy(() => import('@/features/info/InfoPage'))
 const Developer = import.meta.env.DEV ? lazy(() => import('@/features/developer/Developer')) : null
 const Router = import.meta.env.MODE === 'github-pages' ? HashRouter : BrowserRouter
 
@@ -77,6 +78,11 @@ export default function AppRouter() {
                     <Route path="ideas" element={<Ideas />} />
                     <Route path="analytics" element={<Analytics />} />
                     <Route path="settings" element={<Settings />} />
+                    <Route path="about-us" element={<InfoPage />} />
+                    <Route path="contact-us" element={<InfoPage />} />
+                    <Route path="help" element={<InfoPage />} />
+                    <Route path="terms-and-conditions" element={<InfoPage />} />
+                    <Route path="privacy-policy" element={<InfoPage />} />
                     {Developer && config.devtools && (
                       <Route path="developer" element={<Developer />} />
                     )}
