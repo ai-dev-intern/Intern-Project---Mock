@@ -44,25 +44,46 @@ export default function Studio() {
   const interviewEnabled = useDeveloper((state) => state.flags.interview)
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [invalidStep, setInvalidStep] = useState<number>()
   const [draft, setDraft] = useState(() => ({ ...createDraft(), selected: [...platforms] }))
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const [key, title, hint] = questions[step]
-  const facts = Object.fromEntries(
-    questions
-      .filter(([key]) => key !== 'audience' && answers[key]?.trim())
-      .map(([key]) => [key, answers[key].trim()]),
-  )
+  const showAnswerError = invalidStep === step && !answers[key]?.trim()
+
+  function advanceInterview() {
+    const firstUnanswered = questions
+      .slice(0, step + 1)
+      .findIndex(([questionKey]) => !answers[questionKey]?.trim())
+    if (firstUnanswered !== -1) {
+      setInvalidStep(firstUnanswered)
+      setStep(firstUnanswered)
+      return
+    }
+
+    setInvalidStep(undefined)
+    if (step < questions.length - 1) {
+      setStep(step + 1)
+    } else {
+      void generate()
+    }
+  }
+
   async function generate() {
+    const facts = Object.fromEntries(
+      questions
+        .filter(([questionKey]) => questionKey !== 'audience')
+        .map(([questionKey]) => [questionKey, answers[questionKey].trim()]),
+    )
     const idea = Object.values(facts).join('\n')
-    if (!idea || !draft.selected.length) return
+    if (!draft.selected.length || busy) return
     setBusy(true)
     try {
       const requestDraft = { ...draft, idea }
       for (const platform of platforms)
         requestDraft.settings = {
           ...requestDraft.settings,
-          [platform]: { ...requestDraft.settings[platform], audience: answers.audience || '' },
+          [platform]: { ...requestDraft.settings[platform], audience: answers.audience.trim() },
         }
       const versions = await services.ai.generate({
         idea,
@@ -108,7 +129,7 @@ export default function Studio() {
           <Card>
             <CardHead
               title="Interview-to-Post"
-              description="Use your own details. Skip any prompt that does not apply, and add at least one project detail."
+              description="Answer all seven questions to generate your drafts."
             />
             <div className="form-stack">
               <progress
@@ -126,8 +147,16 @@ export default function Studio() {
                   value={answers[key] || ''}
                   onChange={(event) => setAnswers({ ...answers, [key]: event.target.value })}
                   disabled={busy}
+                  required
+                  aria-invalid={showAnswerError}
+                  aria-describedby={showAnswerError ? 'interview-answer-error' : undefined}
                 />
               </Field>
+              {showAnswerError && (
+                <small className="text-danger" id="interview-answer-error" role="alert">
+                  Field cannot be empty.
+                </small>
+              )}
               <div className="actions">
                 <Button
                   variant="outline"
@@ -137,13 +166,13 @@ export default function Studio() {
                   <ArrowLeft size={16} /> Back
                 </Button>
                 {step < questions.length - 1 ? (
-                  <Button onClick={() => setStep(step + 1)}>
+                  <Button onClick={advanceInterview} disabled={busy}>
                     Next question <ArrowRight size={16} />
                   </Button>
                 ) : (
                   <Button
-                    onClick={() => void generate()}
-                    disabled={!Object.keys(facts).length || !draft.selected.length || busy}
+                    onClick={advanceInterview}
+                    disabled={!draft.selected.length || busy}
                   >
                     <Sparkles size={16} />
                     {busy ? 'Generating…' : 'Generate from interview'}
