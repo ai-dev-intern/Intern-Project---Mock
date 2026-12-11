@@ -104,7 +104,7 @@ export default function AppLayout() {
         event.preventDefault()
         setSearchOpen(true)
       }
-      if (event.shiftKey && event.key.toLowerCase() === 'n') {
+      if (!event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
         void navigate('/create')
       }
