@@ -71,10 +71,13 @@ export default function Dashboard() {
   const { name, goal, reminder } = useWorkspace()
   const { session } = useAuth()
   const business = session?.workspaceRole === 'business'
-  const greetingName = accountUsername(session?.user) ?? name.trim().split(/\s+/)[0]
+  const greetingName =
+    accountUsername(session?.user, session?.workspaceRole) ??
+    (business ? 'Business owner' : name.trim().split(/\s+/)[0])
   const flags = useDeveloper((state) => state.flags)
   const analytics = useResource(services.analytics.overview)
   const accounts = useResource(services.platforms.list)
+  const drafts = useResource(services.drafts.list)
   const [range, setRange] = useState(30)
   const data = analytics.data
   const history = (data?.history ?? []).filter(
@@ -108,7 +111,7 @@ export default function Dashboard() {
     },
     {
       label: 'Drafts',
-      value: data?.draftCount ?? 0,
+      value: drafts.data?.filter((draft) => Boolean(draft.business) === business).length ?? 0,
       note: 'Ready to pick up',
       icon: FileText,
       tint: 'purple',

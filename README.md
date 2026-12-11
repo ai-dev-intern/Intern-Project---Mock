@@ -105,6 +105,10 @@ Enable email signups and **Confirm email** in the hosted Supabase Auth settings.
 
 Configure a production SMTP provider in Supabase Auth for delivery to public users. The local Supabase configuration already enables six-digit codes and uses the included template. Local signup emails are captured by the Supabase development mail inbox.
 
+## Developer and Business owner workspaces
+
+Both workspaces use the same Supabase account and password. Users choose a workspace after signing in. Workspace usernames, drafts, browser preferences, to-do items, and Help history are kept separate. Existing browser-wide preferences and to-do items are not assigned automatically because they do not record an account owner.
+
 ## Deploy to Cloudflare Pages
 
 1. Create a Cloudflare Pages project connected to this repository. Use build command `npm run build` and output directory `dist`.

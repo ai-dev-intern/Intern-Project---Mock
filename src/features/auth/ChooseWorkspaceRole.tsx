@@ -34,7 +34,7 @@ export default function ChooseWorkspaceRole() {
         </div>
         <CardHead
           title="How will you use ContentStudio?"
-          description="Choose how you want to continue for this session."
+          description="Choose which workspace you want to open."
         />
         <div className="workspace-role-options">
           {choices.map(({ role, title, description, icon: Icon, color }) => (

@@ -10,7 +10,7 @@ test('creates an account, guides invalid logins, and remembers a successful sess
     access_token: 'test-access',
     refresh_token: 'test-refresh',
     expires_in: 3600,
-    user: { id: 'creator-id', email },
+    user: { id: 'creator-id', email, user_metadata: { username: 'creator' } },
   }
   const savedDrafts: Draft[] = []
   await page.route('**/mock-api', (route) => {
@@ -63,6 +63,11 @@ test('creates an account, guides invalid logins, and remembers a successful sess
       return route.fulfill({ json: session })
     }
     if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204 })
+    if (url.pathname.endsWith('/user') && request.method() === 'PUT') {
+      const { data } = request.postDataJSON()
+      session.user.user_metadata = { ...session.user.user_metadata, ...data }
+      return route.fulfill({ json: session.user })
+    }
     expect(url.searchParams.get('grant_type')).toBe('password')
     if (request.postDataJSON().password !== password) {
       return route.fulfill({ status: 400, json: { error_code: 'invalid_credentials' } })
@@ -108,6 +113,20 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(dashboard).toBeVisible()
   const developerLinks = await navigation.getByRole('link').allTextContents()
   expect(developerLinks).toContain('Create Post')
+  await navigation.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByLabel('LinkedIn character limit')).toHaveCount(0)
+  await expect(page.getByLabel('Username')).toHaveValue('creator')
+  await page.getByLabel('Username').fill('Dev creator')
+  await page.getByRole('button', { name: 'Save username' }).click()
+  await expect(page.getByText('Username updated.')).toBeVisible()
+  await navigation.getByRole('link', { name: 'To-do List', exact: true }).click()
+  await page.getByRole('button', { name: 'Add task' }).click()
+  const taskForm = page.getByRole('dialog', { name: 'Add a post task' })
+  await taskForm.getByLabel('Post topic').fill('Developer-only task')
+  await taskForm.getByRole('button', { name: 'Add task' }).click()
+  await expect(page.getByText('Developer-only task', { exact: true })).toBeVisible()
+  await navigation.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await expect(dashboard).toBeVisible()
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await page
@@ -123,6 +142,21 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
   await expect(dashboard).toBeVisible()
   expect(await navigation.getByRole('link').allTextContents()).toEqual(developerLinks)
+  await navigation.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByLabel('LinkedIn character limit')).toHaveCount(0)
+  await expect(page.getByLabel('Username')).toHaveValue('')
+  await page.getByLabel('Username').fill('Business creator')
+  await page.getByRole('button', { name: 'Save username' }).click()
+  await expect(page.getByText('Username updated.')).toBeVisible()
+  expect(session.user.user_metadata).toMatchObject({
+    developer_username: 'Dev creator',
+    business_username: 'Business creator',
+  })
+  await navigation.getByRole('link', { name: 'To-do List', exact: true }).click()
+  await expect(page.getByText('No open tasks')).toBeVisible()
+  await expect(page.getByText('Developer-only task', { exact: true })).toHaveCount(0)
+  await navigation.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Welcome back, Business creator.' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Social channels' })).toHaveCount(0)
   await navigation.getByRole('link', { name: 'Connected Platforms', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Connected Platforms' })).toBeVisible()
@@ -200,12 +234,18 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   const user = {
     id: 'github-creator',
     app_metadata: { provider: 'github' },
-    user_metadata: { full_name: 'Sample Full Name', user_name: 'github-creator', username: '' },
+    user_metadata: {
+      full_name: 'Sample Full Name',
+      user_name: 'github-creator',
+      developer_username: '',
+    },
   }
   await page.route('**/auth/v1/user', (route) => {
     if (route.request().method() === 'PUT') {
-      expect(route.request().postDataJSON()).toEqual({ data: { username: 'studio-creator' } })
-      user.user_metadata.username = 'studio-creator'
+      expect(route.request().postDataJSON()).toEqual({
+        data: { developer_username: 'studio-creator' },
+      })
+      user.user_metadata.developer_username = 'studio-creator'
     }
     return route.fulfill({ json: user })
   })
@@ -294,7 +334,7 @@ test('shows email account settings and completes password recovery', async ({ pa
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Account & security' })).toBeVisible()
   await expect(page.getByLabel('Email address')).toHaveValue(email)
-  await expect(page.getByLabel('Username')).toHaveValue('creator')
+  await expect(page.getByLabel('Username')).toHaveValue('')
   await expect(page.getByText('Verified', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Send password reset link' }).click()
   await expect(page.getByText('Check your inbox for a password reset link.')).toBeVisible()

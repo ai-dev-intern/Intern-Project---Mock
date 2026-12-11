@@ -69,8 +69,8 @@ test('mobile navigation, theme switching, and keyboard search', async ({ page })
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: 'Open navigation' }).click()
-  await page.getByRole('link', { name: 'Idea Bank' }).click()
-  await expect(page.getByRole('heading', { name: 'Idea Bank', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'To-do List' }).click()
+  await expect(page.getByRole('heading', { name: 'To-do List', exact: true })).toBeVisible()
   await page.keyboard.press('Control+k')
   await page.getByLabel('Find a page').fill('Settings')
   await page.keyboard.press('Enter')
@@ -79,12 +79,21 @@ test('mobile navigation, theme switching, and keyboard search', async ({ page })
 
 test('interview drafts can be edited, scheduled, and cancelled', async ({ page }) => {
   await page.goto('/studio')
-  await page.getByLabel('What did you accomplish?').fill('I documented our team’s release process.')
-  for (let step = 0; step < 6; step++)
+  const answers = [
+    'I documented the team release process.',
+    'I was onboarding new team members.',
+    'Release steps were scattered across old documents.',
+    'I used our shared documentation workspace.',
+    'Different teams used different release checklists.',
+    'A single example made the process easier to follow.',
+  ]
+  for (const answer of answers) {
+    await page.getByRole('textbox').fill(answer)
     await page.getByRole('button', { name: 'Next question' }).click()
+  }
   await page.getByLabel('Who is this for?').fill('New team members')
   await page.getByRole('button', { name: 'Generate from interview' }).click()
-  await expect(page.getByLabel('Main post')).toHaveValue('I documented our team’s release process.')
+  await expect(page.getByLabel('Main post')).toHaveValue(/^I documented the team/)
 
   await page.getByRole('button', { name: 'Schedule post' }).click()
   const scheduled = new Date()
@@ -122,7 +131,7 @@ test('interview drafts can be edited, scheduled, and cancelled', async ({ page }
     .click()
   const platformEntry = page
     .locator('.calendar-entry')
-    .filter({ hasText: 'I documented our team’s release process' })
+    .filter({ hasText: 'I documented the team release process' })
     .first()
   await platformEntry.getByRole('button', { name: 'Cancel scheduled post' }).click()
   await page.getByRole('button', { name: 'Cancel post', exact: true }).click()

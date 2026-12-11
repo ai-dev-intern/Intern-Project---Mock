@@ -10,7 +10,12 @@ export type AuthUser = {
   email?: string
   email_confirmed_at?: string
   app_metadata?: { provider?: string }
-  user_metadata?: ProfileMetadata & { full_name?: string; username?: string }
+  user_metadata?: ProfileMetadata & {
+    full_name?: string
+    username?: string
+    developer_username?: string
+    business_username?: string
+  }
   identities?: { provider: string; identity_data?: ProfileMetadata }[]
 }
 export type WorkspaceRole = 'developer' | 'business'
@@ -39,9 +44,25 @@ export function githubProfileName(user?: AuthUser): string | undefined {
   return username?.trim() ?? 'GitHub user'
 }
 
-export function accountUsername(user?: AuthUser): string | undefined {
-  const username = user?.user_metadata?.username
-  return (typeof username === 'string' && username.trim()) || githubProfileName(user)
+const workspaceUsernameKey = {
+  developer: 'developer_username',
+  business: 'business_username',
+} as const
+
+export function accountUsername(
+  user?: AuthUser,
+  role: WorkspaceRole = 'developer',
+): string | undefined {
+  const metadata = user?.user_metadata
+  const username = metadata?.[workspaceUsernameKey[role]]
+  if (typeof username === 'string' && username.trim()) return username.trim()
+  if (role === 'business') return undefined
+  const original = metadata?.username
+  return (typeof original === 'string' && original.trim()) || githubProfileName(user)
+}
+
+export function accountStorageScope(session: AuthSession) {
+  return encodeURIComponent(session.user.id) + '.' + (session.workspaceRole ?? 'developer')
 }
 
 const storageKey = 'contentstudio.auth.session'
@@ -230,7 +251,8 @@ export const auth = {
   async updateUsername(username: string) {
     const session = await this.restore()
     if (!session || session.recovery) throw new Error('Log in before editing your username.')
-    const user = await updateUser(session, { data: { username } })
+    const field = workspaceUsernameKey[session.workspaceRole ?? 'developer']
+    const user = await updateUser(session, { data: { [field]: username } })
     if (current === session) emit({ ...session, user })
   },
   async changePassword(currentPassword: string, password: string) {

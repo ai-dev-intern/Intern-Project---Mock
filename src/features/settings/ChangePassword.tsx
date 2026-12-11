@@ -36,7 +36,7 @@ export default function ChangePassword({ onClose }: { onClose: () => void }) {
         if (!open && !pending) onClose()
       }}
       title="Change password"
-      description="Enter your current ContentStudio password and choose a new one."
+      description="Your ContentStudio password is shared by both workspaces."
     >
       <form className="form-stack" onSubmit={submit}>
         <Field label="Current password">

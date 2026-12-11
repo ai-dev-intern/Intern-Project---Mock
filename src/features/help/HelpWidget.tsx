@@ -1,3 +1,4 @@
+import { accountStorageScope } from '@/services/auth'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Send, X } from 'lucide-react'
 import { Link } from 'react-router'
@@ -76,8 +77,8 @@ function Mascot({
 
 export default function HelpWidget() {
   const { session } = useAuth()
-  const historyKey = session?.user.id
-    ? 'contentstudio.help.history.user.' + session.user.id
+  const historyKey = session?.workspaceRole
+    ? 'contentstudio.help.history.user.' + accountStorageScope(session)
     : config.mock
       ? 'contentstudio.help.history.demo'
       : null

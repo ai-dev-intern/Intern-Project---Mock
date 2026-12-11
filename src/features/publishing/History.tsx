@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { config } from '@/app/config'
 import { platformInfo } from '@/constants/platforms'
+import { useAuth } from '@/app/AuthContext'
+import { isBusinessPlatform } from '@/constants/businessChannels'
 import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
@@ -20,11 +22,17 @@ import { useDeveloper } from '@/stores/developer'
 import { dateLabel } from '@/utils/content'
 
 export default function History() {
+  const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const resource = useResource(services.publishing.history)
   const [filter, setFilter] = useState('All statuses')
   const [busy, setBusy] = useState('')
   const enabled = useDeveloper((state) => state.flags.publishing)
-  const rows = resource.data?.filter((item) => filter === 'All statuses' || filter === item.status)
+  const rows = resource.data?.filter(
+    (item) =>
+      isBusinessPlatform(item.platform) === business &&
+      (filter === 'All statuses' || filter === item.status),
+  )
   async function retry(id: string) {
     setBusy(id)
     try {

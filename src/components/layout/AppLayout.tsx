@@ -120,7 +120,9 @@ export default function AppLayout() {
   }))
   const entries = menu.flatMap((group) => group.items)
   const label = entries.find(({ path }) => path === pathname)?.label
-  const profileName = accountUsername(session?.user) ?? name
+  const profileName =
+    accountUsername(session?.user, session?.workspaceRole) ??
+    (session?.workspaceRole === 'business' ? 'Business owner' : name)
   const initials = profileName
     .trim()
     .split(/\s+/)

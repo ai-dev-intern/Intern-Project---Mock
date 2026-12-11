@@ -11,6 +11,8 @@ import {
 } from '@/components/shared/ui'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
+import { useAuth } from '@/app/AuthContext'
+import { isBusinessPlatform } from '@/constants/businessChannels'
 import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
@@ -18,6 +20,8 @@ import type { Publication } from '@/types/content'
 import { dateLabel, dayKey } from '@/utils/content'
 
 export default function Calendar() {
+  const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const resource = useResource(services.publishing.history)
   const [month, setMonth] = useState(() => new Date())
   const [selected, setSelected] = useState(() => dayKey(new Date()))
@@ -27,7 +31,10 @@ export default function Calendar() {
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
   const offset = (first.getDay() + 6) % 7
   const scheduled = (resource.data ?? []).filter(
-    (post) => post.status === 'Scheduled' && post.scheduledFor,
+    (post) =>
+      isBusinessPlatform(post.platform) === business &&
+      post.status === 'Scheduled' &&
+      post.scheduledFor,
   )
   const dayPosts = (day: string) =>
     scheduled.filter((post) => dayKey(new Date(post.scheduledFor!)) === day)

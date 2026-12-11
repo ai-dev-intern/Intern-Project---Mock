@@ -15,14 +15,12 @@ import ChangePassword from './ChangePassword'
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter a display name.').max(50),
   goal: z.number().int().min(1, 'Set a goal of at least one post.').max(100),
-  linkedinLimit: z.number().int().min(100, 'Use a limit of at least 100 characters.').max(10000),
   reminder: z.string().trim().max(180),
 })
 export default function Settings() {
   const workspace = useWorkspace()
   const { session } = useAuth()
   const user = session?.user
-  const business = session?.workspaceRole === 'business'
   const githubName = githubProfileName(user)
   const email = user?.email
   const emailVerified = Boolean(user?.email_confirmed_at)
@@ -91,11 +89,11 @@ export default function Settings() {
           <CardHead title="Account & security" />
           <div className="form-stack">
             <form className="form-stack" onSubmit={saveUsername}>
-              <Field label="Username">
+              <Field label="Username" hint="Shown in this workspace.">
                 <input
-                  key={user.id + ':' + accountUsername(user)}
+                  key={user.id + ':' + accountUsername(user, session?.workspaceRole)}
                   name="username"
-                  defaultValue={accountUsername(user)}
+                  defaultValue={accountUsername(user, session?.workspaceRole)}
                   maxLength={80}
                   required
                 />
@@ -172,59 +170,55 @@ export default function Settings() {
         </Card>
       )}
       {passwordOpen && <ChangePassword onClose={() => setPasswordOpen(false)} />}
-      <Card className="settings-card">
-        <CardHead title="Workspace preferences" description="Settings are saved in this browser." />
-        <form
-          className="form-stack"
-          onSubmit={handleSubmit((values) => {
-            workspace.update(values)
-            notify('Settings saved.')
-          })}
-        >
-          {!user && (
-            <Field label="Display name">
-              <input {...register('name')} aria-invalid={!!errors.name} />
-            </Field>
-          )}
-          <CardHead title="Publishing preferences" />
-          {!business && (
-            <Field label="LinkedIn character limit">
-              <input
-                type="number"
-                {...register('linkedinLimit', { valueAsNumber: true })}
-                aria-invalid={!!errors.linkedinLimit}
-              />
-            </Field>
-          )}
-          {consistency && (
-            <>
-              <Field label="Weekly publishing goal">
-                <input
-                  type="number"
-                  {...register('goal', { valueAsNumber: true })}
-                  aria-invalid={!!errors.goal}
-                />
+      {(consistency || !user) && (
+        <Card className="settings-card">
+          <CardHead
+            title="Workspace preferences"
+            description="Settings are saved in this browser."
+          />
+          <form
+            className="form-stack"
+            onSubmit={handleSubmit((values) => {
+              workspace.update(values)
+              notify('Settings saved.')
+            })}
+          >
+            {!user && (
+              <Field label="Display name">
+                <input {...register('name')} aria-invalid={!!errors.name} />
               </Field>
-              <Field
-                label="Content reminder"
-                hint="Shown with your publishing goal on the dashboard."
-              >
-                <input {...register('reminder')} placeholder="e.g. Revisit drafts every Friday" />
-              </Field>
-            </>
-          )}
-          {Object.values(errors).map((error, index) => (
-            <small className="text-danger" role="alert" key={index}>
-              {error.message}
-            </small>
-          ))}
-          <div>
-            <Button type="submit">
-              <Save size={16} /> Save preferences
-            </Button>
-          </div>
-        </form>
-      </Card>
+            )}
+            {consistency && (
+              <>
+                <CardHead title="Publishing preferences" />
+                <Field label="Weekly publishing goal">
+                  <input
+                    type="number"
+                    {...register('goal', { valueAsNumber: true })}
+                    aria-invalid={!!errors.goal}
+                  />
+                </Field>
+                <Field
+                  label="Content reminder"
+                  hint="Shown with your publishing goal on the dashboard."
+                >
+                  <input {...register('reminder')} placeholder="e.g. Revisit drafts every Friday" />
+                </Field>
+              </>
+            )}
+            {Object.values(errors).map((error, index) => (
+              <small className="text-danger" role="alert" key={index}>
+                {error.message}
+              </small>
+            ))}
+            <div>
+              <Button type="submit">
+                <Save size={16} /> Save preferences
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
       <Card className="settings-card">
         <CardHead title="Keyboard shortcuts" />
         <div className="data-row">
