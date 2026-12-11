@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Activity, Layers3, Target } from 'lucide-react'
 import { Card, CardHead, PageHeader, ResourceStatus } from '@/components/shared/ui'
+import { useAuth } from '@/app/AuthContext'
+import { isBusinessPlatform } from '@/constants/businessChannels'
 import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { useWorkspace } from '@/stores/workspace'
@@ -9,11 +11,15 @@ import { weeklyProgress } from '@/features/consistency/progress'
 import { ActivityChart, Distribution } from './Charts'
 
 export default function Analytics() {
+  const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const resource = useResource(services.analytics.overview)
   const [days, setDays] = useState(30)
   const goal = useWorkspace((state) => state.goal)
   const consistency = useDeveloper((state) => state.flags.consistency)
-  const history = resource.data?.history ?? []
+  const history = (resource.data?.history ?? []).filter(
+    ({ platform }) => isBusinessPlatform(platform) === business,
+  )
   const published = history.filter((item) => item.status === 'Published')
   const stats = [
     { label: 'Published posts', value: published.length, icon: Layers3, tint: 'mint' },
@@ -72,7 +78,7 @@ export default function Analytics() {
             </Card>
             <Card>
               <CardHead title="Platform Distribution" description="Published posts by channel" />
-              <Distribution history={history} />
+              <Distribution history={history} business={business} />
             </Card>
           </div>
         </>

@@ -32,6 +32,7 @@ import { useResource } from '@/hooks/useResource'
 import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { services } from '@/services'
+import { isBusinessPlatform } from '@/constants/businessChannels'
 import { useAuth } from '@/app/AuthContext'
 import { accountUsername } from '@/services/auth'
 import { dateLabel } from '@/utils/content'
@@ -69,13 +70,19 @@ const quick = [
 export default function Dashboard() {
   const { name, goal, reminder } = useWorkspace()
   const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const greetingName = accountUsername(session?.user) ?? name.trim().split(/\s+/)[0]
   const flags = useDeveloper((state) => state.flags)
   const analytics = useResource(services.analytics.overview)
   const accounts = useResource(services.platforms.list)
   const [range, setRange] = useState(30)
   const data = analytics.data
-  const history = data?.history ?? []
+  const history = (data?.history ?? []).filter(
+    ({ platform }) => isBusinessPlatform(platform) === business,
+  )
+  const connectedAccounts = accounts.data?.filter(
+    ({ platform, connected }) => connected && isBusinessPlatform(platform) === business,
+  )
   const published = history.filter((post) => post.status === 'Published')
   const scheduled = history
     .filter((post) => post.status === 'Scheduled')
@@ -109,7 +116,7 @@ export default function Dashboard() {
     },
     {
       label: 'Connected Platforms',
-      value: data?.connectedCount ?? 0,
+      value: business ? (connectedAccounts?.length ?? 0) : (data?.connectedCount ?? 0),
       note: 'Active connections',
       icon: Globe2,
       tint: 'amber',
@@ -191,7 +198,7 @@ export default function Dashboard() {
           </Card>
           <Card>
             <CardHead title="Platform Distribution" description="Published posts by channel" />
-            <Distribution history={history} />
+            <Distribution history={history} business={business} />
           </Card>
         </div>
       )}
@@ -248,24 +255,26 @@ export default function Dashboard() {
               </Button>
             </CardHead>
             <ResourceStatus {...accounts} />
-            {accounts.data
-              ?.filter((account) => account.connected)
-              .map((account) => (
-                <div className="data-row" key={account.id}>
-                  <PlatformIcon platform={account.platform} />
-                  <div className="row-main">
-                    <strong>{account.name}</strong>
-                    <small>{account.detail}</small>
-                  </div>
-                  <span className="badge badge-published">
-                    <Check size={12} /> Connected
-                  </span>
+            {connectedAccounts?.map((account) => (
+              <div className="data-row" key={account.id}>
+                <PlatformIcon platform={account.platform} />
+                <div className="row-main">
+                  <strong>{account.name}</strong>
+                  <small>{account.detail}</small>
                 </div>
-              ))}
-            {accounts.data && !accounts.data.some((account) => account.connected) && (
+                <span className="badge badge-published">
+                  <Check size={12} /> Connected
+                </span>
+              </div>
+            ))}
+            {connectedAccounts?.length === 0 && (
               <Empty
                 title="No connected accounts"
-                description="Connect a demo account to simulate publishing."
+                description={
+                  business
+                    ? 'Set up a channel in Connected Platforms.'
+                    : 'Connect a demo account to simulate publishing.'
+                }
               />
             )}
           </Card>

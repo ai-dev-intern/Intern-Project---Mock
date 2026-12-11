@@ -4,11 +4,13 @@ import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
 import { Card, CardHead, Empty, Field, PageHeader, PlatformIcon } from '@/components/shared/ui'
 import { Button } from '@/components/ui/button'
 import { config } from '@/app/config'
+import { useAuth } from '@/app/AuthContext'
+import { businessChannels } from '@/constants/businessChannels'
 import { platformInfo } from '@/constants/platforms'
 import { useDeveloper } from '@/stores/developer'
 import { notify, notifyError } from '@/stores/notifications'
 import { services } from '@/services'
-import { createDraft, platforms } from '@/types/content'
+import { createDraft, platforms, type BusinessPlatform, type BusinessPost } from '@/types/content'
 
 const questions = [
   [
@@ -41,11 +43,17 @@ const questions = [
 ] as const
 
 export default function Studio() {
+  const { session } = useAuth()
+  const business = session?.workspaceRole === 'business'
   const interviewEnabled = useDeveloper((state) => state.flags.interview)
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [invalidStep, setInvalidStep] = useState<number>()
   const [draft, setDraft] = useState(() => ({ ...createDraft(), selected: [...platforms] }))
+  const [businessTargets, setBusinessTargets] = useState<BusinessPlatform[]>(() =>
+    businessChannels.map(({ id }) => id),
+  )
+  const hasTargets = business ? businessTargets.length > 0 : draft.selected.length > 0
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const [key, title, hint] = questions[step]
@@ -76,9 +84,45 @@ export default function Studio() {
         .map(([questionKey]) => [questionKey, answers[questionKey].trim()]),
     )
     const idea = Object.values(facts).join('\n')
-    if (!draft.selected.length || busy) return
+    if (!hasTargets || busy) return
     setBusy(true)
     try {
+      if (business) {
+        const posts: Record<BusinessPlatform, BusinessPost> = {
+          facebook: {
+            title: '',
+            body: [
+              facts.accomplishment,
+              facts.experience,
+              facts.problem,
+              facts.technologies,
+              facts.challenges,
+              facts.lessons,
+            ].join('\n\n'),
+          },
+          instagram: {
+            title: '',
+            body: [facts.accomplishment, facts.challenges, facts.lessons].join('\n\n'),
+          },
+          'youtube-shorts': {
+            title: facts.accomplishment.replace(/\s+/g, ' ').slice(0, 100),
+            body: [facts.experience, facts.problem, facts.technologies, facts.lessons].join('\n\n'),
+          },
+        }
+        const saved = await services.drafts.save({
+          ...createDraft(idea),
+          business: {
+            selected: businessTargets,
+            posts: Object.fromEntries(
+              businessTargets.map((platform) => [platform, posts[platform]]),
+            ),
+          },
+        })
+        notify('Drafts are ready for review.')
+        void navigate('/create?draft=' + saved.id)
+        return
+      }
+
       const requestDraft = { ...draft, idea }
       for (const platform of platforms)
         requestDraft.settings = {
@@ -132,11 +176,7 @@ export default function Studio() {
               description="Answer all seven questions to generate your drafts."
             />
             <div className="form-stack">
-              <progress
-                value={step + 1}
-                max={questions.length}
-                aria-label="Interview progress"
-              />
+              <progress value={step + 1} max={questions.length} aria-label="Interview progress" />
               <div className="muted">
                 Question {step + 1} of {questions.length}
               </div>
@@ -170,10 +210,7 @@ export default function Studio() {
                     Next question <ArrowRight size={16} />
                   </Button>
                 ) : (
-                  <Button
-                    onClick={advanceInterview}
-                    disabled={!draft.selected.length || busy}
-                  >
+                  <Button onClick={advanceInterview} disabled={!hasTargets || busy}>
                     <Sparkles size={16} />
                     {busy ? 'Generating…' : 'Generate from interview'}
                   </Button>
@@ -184,30 +221,57 @@ export default function Studio() {
           <Card>
             <CardHead title="Target platforms" description="Choose which versions to create." />
             <fieldset className="platform-selects" disabled={busy}>
-              {platforms.map((platform) => (
-                <label className="platform-option" key={platform}>
-                  <PlatformIcon platform={platform} />
-                  <span>
-                    <strong>{platformInfo[platform].label}</strong>
-                    <small>{platformInfo[platform].description}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={draft.selected.includes(platform)}
-                    aria-label={platformInfo[platform].label}
-                    onChange={(event) => {
-                      const selected = event.target.checked
-                        ? [...draft.selected, platform]
-                        : draft.selected.filter((item) => item !== platform)
-                      setDraft({ ...draft, selected })
-                    }}
-                  />
-                </label>
-              ))}
+              {business
+                ? businessChannels.map(({ id, name, icon: Icon, tone }) => (
+                    <label className="platform-option" key={id}>
+                      <span className={'icon-tile ' + tone} aria-hidden="true">
+                        <Icon size={17} />
+                      </span>
+                      <span>
+                        <strong>{name}</strong>
+                      </span>
+                      <input
+                        type="checkbox"
+                        aria-label={name}
+                        checked={businessTargets.includes(id)}
+                        onChange={(event) => {
+                          setBusinessTargets(
+                            event.target.checked
+                              ? [...businessTargets, id]
+                              : businessTargets.filter((target) => target !== id),
+                          )
+                        }}
+                      />
+                    </label>
+                  ))
+                : platforms.map((platform) => (
+                    <label className="platform-option" key={platform}>
+                      <PlatformIcon platform={platform} />
+                      <span>
+                        <strong>{platformInfo[platform].label}</strong>
+                        <small>{platformInfo[platform].description}</small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={draft.selected.includes(platform)}
+                        aria-label={platformInfo[platform].label}
+                        onChange={(event) => {
+                          const selected = event.target.checked
+                            ? [...draft.selected, platform]
+                            : draft.selected.filter((item) => item !== platform)
+                          setDraft({ ...draft, selected })
+                        }}
+                      />
+                    </label>
+                  ))}
             </fieldset>
             <p className="muted studio-note">
-              {config.mock ? 'Mock generation uses your input and templates. ' : ''}Review and
-              edit each version in the composer.
+              {business
+                ? 'Drafts use your interview answers and channel templates. '
+                : config.mock
+                  ? 'Mock generation uses your input and templates. '
+                  : ''}
+              Review and edit each version in the composer.
             </p>
           </Card>
         </div>

@@ -29,7 +29,14 @@ export type Version = {
   media: string
   mediaName: string
 }
+export type BusinessPlatform = 'facebook' | 'instagram' | 'youtube-shorts'
+export type BusinessPost = { title: string; body: string }
+export type BusinessDraft = {
+  selected: BusinessPlatform[]
+  posts: Partial<Record<BusinessPlatform, BusinessPost>>
+}
 export type Draft = {
+  business?: BusinessDraft
   id: string
   idea: string
   selected: Platform[]

@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { config } from '@/app/config'
+import { useAuth } from '@/app/AuthContext'
 import { platformInfo } from '@/constants/platforms'
 import {
   PlatformOptions,
@@ -49,6 +50,7 @@ import {
 import { exportText } from '@/utils/content'
 import { GenerationSettings } from './GenerationSettings'
 import { DescriptionControls } from './DescriptionControls'
+import BusinessComposer from './BusinessComposer'
 
 type GenerationChange = {
   before: Draft['versions']
@@ -56,9 +58,13 @@ type GenerationChange = {
 }
 
 export default function Composer() {
+  const { session } = useAuth()
   const [query] = useSearchParams()
   const draftId = query.get('draft')
   const taskId = query.get('task') ?? query.get('idea')
+  if (session?.workspaceRole === 'business') {
+    return <BusinessComposer key={draftId ?? taskId ?? 'new'} draftId={draftId} taskId={taskId} />
+  }
   if (draftId) return <ExistingDraft key={draftId} id={draftId} />
   return <NewDraft key={taskId ?? 'new'} taskId={taskId} />
 }
@@ -72,7 +78,7 @@ function NewDraft({ taskId }: { taskId: string | null }) {
 function ExistingDraft({ id }: { id: string }) {
   const resource = useResource(services.drafts.list)
   const draft = resource.data?.find((item) => item.id === id)
-  if (draft) return <Editor initial={draft} existing />
+  if (draft && !draft.business) return <Editor initial={draft} existing />
   if (resource.loading || resource.error) return <ResourceStatus {...resource} />
   return (
     <Card>
@@ -396,13 +402,17 @@ function Editor({ initial, existing = false }: { initial: Draft; existing?: bool
                   version={version}
                   onChange={(patch) => changeVersion(active, patch)}
                   limit={linkedinLimit}
-                  descriptionControls={flags.intelligence && (
-                    <DescriptionControls
-                      draft={draft}
-                      platform={active}
-                      apply={(description) => changeVersion(active, { [descriptionField(active)]: description })}
-                    />
-                  )}
+                  descriptionControls={
+                    flags.intelligence && (
+                      <DescriptionControls
+                        draft={draft}
+                        platform={active}
+                        apply={(description) =>
+                          changeVersion(active, { [descriptionField(active)]: description })
+                        }
+                      />
+                    )
+                  }
                 />
                 <div className="actions editor-actions">
                   {flags.intelligence && (

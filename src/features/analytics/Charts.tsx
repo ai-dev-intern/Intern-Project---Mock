@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import { useId } from 'react'
+import { businessChannels } from '@/constants/businessChannels'
 import { platformInfo } from '@/constants/platforms'
 import { platforms, type Publication } from '@/types/content'
 import { activitySeries } from './series'
@@ -69,17 +70,25 @@ export function ActivityChart({ history, days }: { history: Publication[]; days:
     </div>
   )
 }
-export function Distribution({ history }: { history: Publication[] }) {
-  const data = platforms.map((platform) => ({
-    name: platformInfo[platform].label,
-    value: history.filter((post) => post.platform === platform && post.status === 'Published')
-      .length,
-    color: platformInfo[platform].color,
+export function Distribution({
+  history,
+  business = false,
+}: {
+  history: Publication[]
+  business?: boolean
+}) {
+  const channels = business
+    ? businessChannels
+    : platforms.map((id) => ({ id, name: platformInfo[id].label, color: platformInfo[id].color }))
+  const data = channels.map(({ id, name, color }) => ({
+    name,
+    value: history.filter((post) => post.platform === id && post.status === 'Published').length,
+    color,
   }))
   const count = data.reduce((total, item) => total + item.value, 0)
   return (
     <>
-      <div className="donut" aria-label={count + ' simulated published posts'}>
+      <div className="donut" aria-label={count + ' published posts'}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <PieChart>
             <Pie

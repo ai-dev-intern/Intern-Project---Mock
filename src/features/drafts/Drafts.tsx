@@ -11,6 +11,8 @@ import {
   PlatformIcon,
   ResourceStatus,
 } from '@/components/shared/ui'
+import { useAuth } from '@/app/AuthContext'
+import { businessChannels } from '@/constants/businessChannels'
 import { useResource } from '@/hooks/useResource'
 import { services } from '@/services'
 import { notify, notifyError } from '@/stores/notifications'
@@ -18,13 +20,19 @@ import type { Draft } from '@/types/content'
 import { dateLabel } from '@/utils/content'
 
 export default function Drafts() {
+  const { session } = useAuth()
   const resource = useResource(services.drafts.list)
+  const business = session?.workspaceRole === 'business'
+  const drafts = resource.data?.filter((draft) => Boolean(draft.business) === business)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Draft>()
   const [busy, setBusy] = useState(false)
-  const rows = resource.data?.filter(
+  const rows = drafts?.filter(
     (item) =>
       item.idea.toLowerCase().includes(search.toLowerCase().trim()) ||
+      Object.values(item.business?.posts ?? {}).some((post) =>
+        post.title.toLowerCase().includes(search.toLowerCase().trim()),
+      ) ||
       item.selected.some((platform) =>
         item.versions[platform].title.toLowerCase().includes(search.toLowerCase().trim()),
       ),
@@ -44,10 +52,7 @@ export default function Drafts() {
   }
   return (
     <div className="flow">
-      <PageHeader
-        title="Drafts"
-        description="Pick up where you left off with your saved drafts."
-      >
+      <PageHeader title="Drafts" description="Pick up where you left off with your saved drafts.">
         <Button asChild>
           <Link to="/create">
             <Plus size={17} /> New draft
@@ -57,7 +62,7 @@ export default function Drafts() {
       <Card>
         <CardHead
           title="Saved drafts"
-          description={(resource.data?.length ?? 0) + ' drafts in your workspace'}
+          description={(drafts?.length ?? 0) + ' drafts in your workspace'}
         >
           <div className="search-input">
             <Search size={16} />
@@ -79,6 +84,20 @@ export default function Drafts() {
               <small>Edited {dateLabel(draft.updatedAt)}</small>
             </div>
             <div className="row-platforms">
+              {draft.business &&
+                businessChannels
+                  .filter(({ id }) => draft.business?.selected.includes(id))
+                  .map(({ id, name, icon: Icon, tone }) => (
+                    <span
+                      className={'icon-tile ' + tone}
+                      key={id}
+                      title={name}
+                      aria-label={name}
+                      role="img"
+                    >
+                      <Icon size={15} aria-hidden="true" />
+                    </span>
+                  ))}
               {draft.selected.map((platform) => (
                 <PlatformIcon key={platform} platform={platform} small />
               ))}

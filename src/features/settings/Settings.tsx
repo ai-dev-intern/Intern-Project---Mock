@@ -22,6 +22,7 @@ export default function Settings() {
   const workspace = useWorkspace()
   const { session } = useAuth()
   const user = session?.user
+  const business = session?.workspaceRole === 'business'
   const githubName = githubProfileName(user)
   const email = user?.email
   const emailVerified = Boolean(user?.email_confirmed_at)
@@ -186,13 +187,15 @@ export default function Settings() {
             </Field>
           )}
           <CardHead title="Publishing preferences" />
-          <Field label="LinkedIn character limit">
-            <input
-              type="number"
-              {...register('linkedinLimit', { valueAsNumber: true })}
-              aria-invalid={!!errors.linkedinLimit}
-            />
-          </Field>
+          {!business && (
+            <Field label="LinkedIn character limit">
+              <input
+                type="number"
+                {...register('linkedinLimit', { valueAsNumber: true })}
+                aria-invalid={!!errors.linkedinLimit}
+              />
+            </Field>
+          )}
           {consistency && (
             <>
               <Field label="Weekly publishing goal">

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Draft } from '../src/types/content'
 
 test('creates an account, guides invalid logins, and remembers a successful session', async ({
   page,
@@ -11,7 +12,32 @@ test('creates an account, guides invalid logins, and remembers a successful sess
     expires_in: 3600,
     user: { id: 'creator-id', email },
   }
-  await page.route('**/mock-api', (route) => route.fulfill({ json: [] }))
+  const savedDrafts: Draft[] = []
+  await page.route('**/mock-api', (route) => {
+    const { path, method, body } = route.request().postDataJSON()
+    if (path === '/drafts' && method === 'POST') {
+      savedDrafts.push(body)
+      return route.fulfill({ json: body })
+    }
+    if (path === '/analytics') {
+      return route.fulfill({
+        json: {
+          draftCount: savedDrafts.length,
+          connectedCount: 0,
+          history: [
+            {
+              id: 'old-post',
+              platform: 'linkedin',
+              status: 'Published',
+              engagement: 1,
+              date: '2026-12-11T00:00:00Z',
+            },
+          ],
+        },
+      })
+    }
+    return route.fulfill({ json: path === '/drafts' ? savedDrafts : [] })
+  })
   await page.route('**/auth/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -110,6 +136,63 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await navigation.getByRole('link', { name: 'Create Post', exact: true }).click()
   await expect(page).toHaveURL(/\/create$/)
   await expect(page.getByRole('heading', { name: 'Create Post', exact: true })).toBeVisible()
+  for (const name of ['LinkedIn', 'Reddit', 'Blog']) {
+    await expect(page.getByRole('checkbox', { name, exact: true })).toHaveCount(0)
+  }
+  await page.getByLabel('Your idea').fill('Launch campaign')
+  await page.getByRole('checkbox', { name: 'Facebook', exact: true }).check()
+  await page.getByLabel('Post text').fill('Meet our new product.')
+  await page.getByRole('checkbox', { name: 'Instagram', exact: true }).check()
+  await page.getByLabel('Caption').fill('Something new is here.')
+  await page.getByRole('checkbox', { name: 'YouTube Shorts', exact: true }).check()
+  await page.getByLabel('Video title').fill('A quick product tour')
+  await page.getByLabel('Description', { exact: true }).fill('See the new product in action.')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved.')).toBeVisible()
+  expect(savedDrafts[0].business?.selected).toEqual(['facebook', 'instagram', 'youtube-shorts'])
+  await navigation.getByRole('link', { name: 'Drafts', exact: true }).click()
+  await page.getByRole('link', { name: 'Launch campaign' }).click()
+  await expect(page.getByLabel('Post text')).toHaveValue('Meet our new product.')
+  await page.getByRole('button', { name: 'Instagram', exact: true }).click()
+  await expect(page.getByLabel('Caption')).toHaveValue('Something new is here.')
+  await page.getByRole('button', { name: 'YouTube Shorts', exact: true }).click()
+  await expect(page.getByLabel('Video title')).toHaveValue('A quick product tour')
+
+  await navigation.getByRole('link', { name: 'Smart Studio', exact: true }).click()
+  for (const name of ['Facebook', 'Instagram', 'YouTube Shorts']) {
+    await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked()
+  }
+  await expect(page.getByRole('checkbox', { name: 'LinkedIn', exact: true })).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'Instagram', exact: true }).uncheck()
+  const answers = [
+    'Released a new product',
+    'A simpler workflow',
+    'Slow manual steps',
+    'A new template',
+    'A tight deadline',
+    'Testing early helped',
+    'Small business owners',
+  ]
+  for (const [index, answer] of answers.entries()) {
+    await page.getByRole('textbox').fill(answer)
+    if (index < answers.length - 1)
+      await page.getByRole('button', { name: 'Next question' }).click()
+  }
+  await page.getByRole('button', { name: 'Generate from interview' }).click()
+  await expect(page.getByLabel('Post text')).toHaveValue(/Released a new product/)
+  await expect(page.getByRole('checkbox', { name: 'Instagram', exact: true })).not.toBeChecked()
+  await page.getByRole('button', { name: 'YouTube Shorts', exact: true }).click()
+  await expect(page.getByLabel('Video title')).toHaveValue('Released a new product')
+
+  await navigation.getByRole('link', { name: 'Analytics', exact: true }).click()
+  const distribution = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Platform Distribution' }) })
+  for (const name of ['Facebook', 'Instagram', 'YouTube Shorts']) {
+    await expect(distribution.getByText(name)).toBeVisible()
+  }
+  await expect(distribution.getByText(/LinkedIn|Reddit|Blog/)).toHaveCount(0)
+  await expect(distribution.getByLabel('0 published posts')).toBeVisible()
 })
 
 test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {

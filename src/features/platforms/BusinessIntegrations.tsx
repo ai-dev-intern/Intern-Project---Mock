@@ -1,30 +1,8 @@
-import { ArrowUpRight, Facebook, Instagram, Youtube } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead, PageHeader } from '@/components/shared/ui'
 
-const channels = [
-  {
-    name: 'Facebook',
-    description: 'Connect a Facebook Page you manage.',
-    icon: Facebook,
-    tone: 'tint-blue',
-    guide: 'https://developers.facebook.com/docs/pages-api/',
-  },
-  {
-    name: 'Instagram',
-    description: 'Connect an Instagram professional account.',
-    icon: Instagram,
-    tone: 'tint-purple',
-    guide: 'https://developers.facebook.com/docs/instagram/platform/instagram-api/',
-  },
-  {
-    name: 'YouTube Shorts',
-    description: 'Connect the YouTube channel where you publish Shorts.',
-    icon: Youtube,
-    tone: 'tint-amber',
-    guide: 'https://developers.google.com/youtube/data/guides/authentication',
-  },
-]
+import { businessChannels } from '@/constants/businessChannels'
 
 export default function BusinessIntegrations() {
   return (
@@ -41,7 +19,7 @@ export default function BusinessIntegrations() {
           </div>
         </div>
         <div className="feature-grid">
-          {channels.map(({ name, description, icon: Icon, tone, guide }) => (
+          {businessChannels.map(({ name, description, icon: Icon, tone, guide }) => (
             <Card key={name} className="integration-card">
               <div className="integration-top">
                 <span className={'icon-tile ' + tone} aria-hidden="true">
