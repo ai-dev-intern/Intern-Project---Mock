@@ -111,3 +111,55 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await expect(page.getByLabel('GitHub profile')).toHaveValue('github-creator')
   await expect(page.getByLabel('GitHub profile')).not.toBeEditable()
 })
+
+test('shows email account settings and completes password recovery', async ({ page }) => {
+  const email = 'creator@example.com'
+  const user = {
+    id: 'creator',
+    email,
+    email_confirmed_at: '2026-12-11T00:00:00Z',
+    app_metadata: { provider: 'email' },
+    user_metadata: { username: 'creator' },
+  }
+  await page.route('**/mock-api', (route) => route.fulfill({ json: [] }))
+  await page.route('**/auth/v1/recover?*', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ email })
+    expect(new URL(route.request().url()).searchParams.get('redirect_to')).toMatch(
+      /\/auth\/callback$/,
+    )
+    await route.fulfill({ json: {} })
+  })
+  await page.route('**/auth/v1/user', async (route) => {
+    if (route.request().method() === 'PUT') {
+      expect(route.request().headers().authorization).toBe('Bearer recovery-token')
+      expect(route.request().postDataJSON()).toEqual({ password: 'new-contentstudio-password' })
+    }
+    await route.fulfill({ json: user })
+  })
+  await page.goto('/sign-in')
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await page.getByRole('button', { name: 'Forgot password?' }).click()
+  await page.getByLabel('Email address').fill(email)
+  await page.getByRole('button', { name: 'Send reset link' }).click()
+  await expect(page.getByRole('status')).toContainText('If an account exists')
+  await page.goto(
+    '/auth/callback#access_token=recovery-token&refresh_token=test-refresh&type=recovery',
+  )
+  await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
+  await page.reload()
+  await page.getByLabel('New password', { exact: true }).fill('new-contentstudio-password')
+  await page.getByLabel('Confirm new password').fill('wrong-password')
+  await page.getByRole('button', { name: 'Save new password' }).click()
+  await expect(page.getByRole('alert')).toContainText('The passwords must match')
+  await page.getByLabel('Confirm new password').fill('new-contentstudio-password')
+  await page.getByRole('button', { name: 'Save new password' }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { name: 'Account & security' })).toBeVisible()
+  await expect(page.getByLabel('Email address')).toHaveValue(email)
+  await expect(page.getByLabel('Username')).toHaveValue('creator')
+  await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Send password reset link' }).click()
+  await expect(page.getByText('Check your inbox for a password reset link.')).toBeVisible()
+})

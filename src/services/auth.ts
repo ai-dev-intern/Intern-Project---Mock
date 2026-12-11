@@ -8,8 +8,9 @@ type ProfileMetadata = {
 export type AuthUser = {
   id: string
   email?: string
+  email_confirmed_at?: string
   app_metadata?: { provider?: string }
-  user_metadata?: ProfileMetadata & { full_name?: string }
+  user_metadata?: ProfileMetadata & { full_name?: string; username?: string }
   identities?: { provider: string; identity_data?: ProfileMetadata }[]
 }
 export type AuthSession = {
@@ -17,6 +18,7 @@ export type AuthSession = {
   refresh_token: string
   expires_at: number
   user: AuthUser
+  recovery?: boolean
 }
 
 export function githubProfileName(user?: AuthUser): string | undefined {
@@ -82,17 +84,18 @@ async function decode(response: Response) {
 }
 
 type PasswordCredentials = { email: string; password: string }
-type SessionResponse = Omit<AuthSession, 'expires_at'> & {
+type SessionResponse = Omit<AuthSession, 'expires_at' | 'recovery'> & {
   expires_at?: number
   expires_in?: number
 }
 
-function saveSession(data: SessionResponse) {
+function saveSession(data: SessionResponse, recovery = false) {
   const session = {
     access_token: data.access_token,
     refresh_token: data.refresh_token,
     expires_at: data.expires_at ?? Math.floor(Date.now() / 1000) + Number(data.expires_in ?? 3600),
     user: data.user,
+    recovery,
   }
   emit(session)
   return session
@@ -126,6 +129,7 @@ async function restoreSession(): Promise<AuthSession | null> {
       refresh_token: hash.get('refresh_token') || '',
       expires_at: Math.floor(Date.now() / 1000) + expiresIn,
       user,
+      recovery: hash.get('type') === 'recovery',
     }
     emit(session)
     window.history.replaceState(
@@ -151,7 +155,7 @@ async function restoreSession(): Promise<AuthSession | null> {
     const refreshed = await postAuth('token?grant_type=refresh_token', {
       refresh_token: session.refresh_token,
     })
-    return saveSession(refreshed)
+    return saveSession(refreshed, session.recovery)
   } catch (error) {
     emit(null)
     throw error
@@ -188,6 +192,24 @@ export const auth = {
   },
   async resendSignupCode(email: string) {
     await postAuth('resend', { email, type: 'signup' })
+  },
+  async requestPasswordReset(email: string) {
+    await postAuth('recover?redirect_to=' + encodeURIComponent(callbackUrl()), { email })
+  },
+  async resetPassword(password: string) {
+    const session = await this.restore()
+    if (!session?.recovery) throw new Error('Open a password reset link to continue.')
+    const response = await fetch(authUrl('user'), {
+      method: 'PUT',
+      headers: {
+        apikey: config.supabaseAnonKey,
+        Authorization: 'Bearer ' + session.access_token,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ password }),
+    })
+    const user = (await decode(response)) as AuthUser
+    emit({ ...session, user, recovery: false })
   },
   async signInWithGitHub() {
     window.location.assign(

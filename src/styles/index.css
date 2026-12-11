@@ -1729,6 +1729,26 @@ select.compact-select {
   font-size: 12px;
   min-height: 34px;
 }
+.account-details {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.account-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.account-details dt {
+  color: var(--muted);
+}
+.account-details dd {
+  margin: 0;
+  font-weight: 600;
+}
 .settings-card {
   width: min(100%, 640px);
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,7 +9,7 @@ import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { notify } from '@/stores/notifications'
 import { useAuth } from '@/app/AuthContext'
-import { githubProfileName } from '@/services/auth'
+import { auth, githubProfileName } from '@/services/auth'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter a display name.').max(50),
@@ -19,19 +20,112 @@ const schema = z.object({
 export default function Settings() {
   const workspace = useWorkspace()
   const { session } = useAuth()
-  const githubName = githubProfileName(session?.user)
+  const user = session?.user
+  const githubName = githubProfileName(user)
+  const email = user?.email
+  const emailVerified = Boolean(user?.email_confirmed_at)
+  const emailSignIn = !githubName || user?.identities?.some(({ provider }) => provider === 'email')
+  const [accountAction, setAccountAction] = useState<'verify' | 'reset'>()
+  const [accountMessage, setAccountMessage] = useState<{ text: string; error?: boolean }>()
   const consistency = useDeveloper((state) => state.flags.consistency)
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: workspace })
+  async function sendAccountEmail(action: 'verify' | 'reset') {
+    if (!email) return
+    setAccountAction(action)
+    setAccountMessage(undefined)
+    try {
+      if (action === 'verify') {
+        await auth.resendSignupCode(email)
+        setAccountMessage({ text: 'Check your inbox for a new verification code.' })
+      } else {
+        await auth.requestPasswordReset(email)
+        setAccountMessage({ text: 'Check your inbox for a password reset link.' })
+      }
+    } catch (cause) {
+      setAccountMessage({
+        text: cause instanceof Error ? cause.message : 'Could not send the email. Try again.',
+        error: true,
+      })
+    } finally {
+      setAccountAction(undefined)
+    }
+  }
+
   return (
     <div className="flow">
       <PageHeader
         title="Settings"
-        description="Manage your workspace preferences and publishing defaults."
+        description="Manage your account, workspace preferences, and publishing defaults."
       />
+      {user && (
+        <Card className="settings-card">
+          <CardHead title="Account & security" />
+          <div className="form-stack">
+            {githubName ? (
+              <Field label="GitHub profile">
+                <input value={githubName} readOnly />
+              </Field>
+            ) : (
+              user.user_metadata?.username && (
+                <Field label="Username">
+                  <input value={user.user_metadata.username} readOnly />
+                </Field>
+              )
+            )}
+            <Field label="Email address">
+              <input value={email ?? 'Unavailable'} readOnly />
+            </Field>
+            <dl className="account-details">
+              <div>
+                <dt>Sign-in method</dt>
+                <dd>
+                  {githubName
+                    ? emailSignIn
+                      ? 'GitHub and email'
+                      : 'GitHub'
+                    : 'Email and password'}
+                </dd>
+              </div>
+              <div>
+                <dt>Email verification</dt>
+                <dd>{email ? (emailVerified ? 'Verified' : 'Unverified') : 'Unavailable'}</dd>
+              </div>
+            </dl>
+            {email && emailSignIn && (
+              <div className="actions">
+                {!emailVerified && (
+                  <Button
+                    variant="outline"
+                    disabled={!!accountAction}
+                    onClick={() => void sendAccountEmail('verify')}
+                  >
+                    {accountAction === 'verify' ? 'Sending...' : 'Resend verification code'}
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  disabled={!!accountAction}
+                  onClick={() => void sendAccountEmail('reset')}
+                >
+                  {accountAction === 'reset' ? 'Sending...' : 'Send password reset link'}
+                </Button>
+              </div>
+            )}
+            {accountMessage && (
+              <p
+                className={accountMessage.error ? 'auth-error' : 'auth-notice'}
+                role={accountMessage.error ? 'alert' : 'status'}
+              >
+                {accountMessage.text}
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
       <Card className="settings-card">
         <CardHead title="Workspace preferences" description="Settings are saved in this browser." />
         <form
@@ -41,15 +135,12 @@ export default function Settings() {
             notify('Settings saved.')
           })}
         >
-          {githubName ? (
-            <Field label="GitHub profile">
-              <input value={githubName} readOnly />
-            </Field>
-          ) : (
+          {!githubName && (
             <Field label="Display name">
               <input {...register('name')} aria-invalid={!!errors.name} />
             </Field>
           )}
+          <CardHead title="Publishing preferences" />
           <Field label="LinkedIn character limit">
             <input
               type="number"

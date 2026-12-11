@@ -6,8 +6,9 @@ import { useAuth } from '@/app/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead, Field } from '@/components/shared/ui'
 import { auth } from '@/services/auth'
+import ResetPassword from './ResetPassword'
 
-type Mode = 'signup' | 'login' | 'verify'
+type Mode = 'signup' | 'login' | 'verify' | 'reset'
 
 export default function SignIn() {
   const { session, ready, error: restoreError } = useAuth()
@@ -19,6 +20,8 @@ export default function SignIn() {
   const signup = mode === 'signup'
   const verifying = mode === 'verify'
 
+  const resetting = mode === 'reset'
+  if (session?.recovery) return <ResetPassword />
   if (session) return <Navigate to="/" replace />
 
   function changeMode(next: Mode) {
@@ -50,6 +53,9 @@ export default function SignIn() {
       if (resend) {
         await auth.resendSignupCode(credentials.email)
         setNotice('If this email needs verification, a new code is on its way.')
+      } else if (resetting) {
+        await auth.requestPasswordReset(credentials.email)
+        setNotice('If an account exists for that email, a password reset link is on its way.')
       } else if (verifying) {
         await auth.verifyEmail(credentials.email, String(form.get('code')))
       } else if (signup) {
@@ -74,13 +80,23 @@ export default function SignIn() {
           <Sparkles size={20} />
         </div>
         <CardHead
-          title={verifying ? 'Verify your email' : signup ? 'Create your account' : 'Log in'}
+          title={
+            resetting
+              ? 'Reset your password'
+              : verifying
+                ? 'Verify your email'
+                : signup
+                  ? 'Create your account'
+                  : 'Log in'
+          }
           description={
-            verifying
-              ? 'Enter the six-digit verification code sent to your email address.'
-              : signup
-                ? `Get started with ${config.name}.`
-                : `Welcome back to ${config.name}.`
+            resetting
+              ? 'Enter your email address to request a password reset link.'
+              : verifying
+                ? 'Enter the six-digit verification code sent to your email address.'
+                : signup
+                  ? `Get started with ${config.name}.`
+                  : `Welcome back to ${config.name}.`
           }
         />
         {!config.supabaseUrl || !config.supabaseAnonKey ? (
@@ -129,27 +145,33 @@ export default function SignIn() {
                   />
                 </Field>
               ) : (
-                <Field label="Password">
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete={signup ? 'new-password' : 'current-password'}
-                    required
-                  />
-                </Field>
+                !resetting && (
+                  <Field label="Password">
+                    <input
+                      type="password"
+                      name="password"
+                      autoComplete={signup ? 'new-password' : 'current-password'}
+                      required
+                    />
+                  </Field>
+                )
               )}
               <Button type="submit" disabled={!ready || !!pending}>
-                {verifying
+                {resetting
                   ? pending === 'form'
-                    ? 'Verifying...'
-                    : 'Verify email'
-                  : pending === 'form'
-                    ? signup
-                      ? 'Creating account...'
-                      : 'Logging in...'
-                    : signup
-                      ? 'Create account'
-                      : 'Log in'}
+                    ? 'Sending...'
+                    : 'Send reset link'
+                  : verifying
+                    ? pending === 'form'
+                      ? 'Verifying...'
+                      : 'Verify email'
+                    : pending === 'form'
+                      ? signup
+                        ? 'Creating account...'
+                        : 'Logging in...'
+                      : signup
+                        ? 'Create account'
+                        : 'Log in'}
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
               {verifying && (
@@ -164,7 +186,7 @@ export default function SignIn() {
                 </Button>
               )}
             </form>
-            {verifying ? (
+            {verifying || resetting ? (
               <Button variant="ghost" disabled={!!pending} onClick={() => changeMode('login')}>
                 Back to login
               </Button>
@@ -202,14 +224,24 @@ export default function SignIn() {
                   </Button>
                 </div>
                 {!signup && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!!pending}
-                    onClick={() => changeMode('verify')}
-                  >
-                    Enter a verification code
-                  </Button>
+                  <div className="auth-switch">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!!pending}
+                      onClick={() => changeMode('reset')}
+                    >
+                      Forgot password?
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={!!pending}
+                      onClick={() => changeMode('verify')}
+                    >
+                      Enter a verification code
+                    </Button>
+                  </div>
                 )}
               </>
             )}
