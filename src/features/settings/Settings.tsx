@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { notify } from '@/stores/notifications'
+import { useAuth } from '@/app/AuthContext'
+import { githubProfileName } from '@/services/auth'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter a display name.').max(50),
@@ -16,6 +18,8 @@ const schema = z.object({
 })
 export default function Settings() {
   const workspace = useWorkspace()
+  const { session } = useAuth()
+  const githubName = githubProfileName(session?.user)
   const consistency = useDeveloper((state) => state.flags.consistency)
   const {
     register,
@@ -37,9 +41,15 @@ export default function Settings() {
             notify('Settings saved.')
           })}
         >
-          <Field label="Display name">
-            <input {...register('name')} aria-invalid={!!errors.name} />
-          </Field>
+          {githubName ? (
+            <Field label="GitHub profile">
+              <input value={githubName} readOnly />
+            </Field>
+          ) : (
+            <Field label="Display name">
+              <input {...register('name')} aria-invalid={!!errors.name} />
+            </Field>
+          )}
           <Field label="LinkedIn character limit">
             <input
               type="number"

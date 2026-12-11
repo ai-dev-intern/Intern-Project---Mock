@@ -1,11 +1,37 @@
 import { config } from '@/app/config'
 
-export type AuthUser = { id: string; email?: string; user_metadata?: { full_name?: string } }
+type ProfileMetadata = {
+  preferred_username?: string
+  user_name?: string
+}
+
+export type AuthUser = {
+  id: string
+  email?: string
+  app_metadata?: { provider?: string }
+  user_metadata?: ProfileMetadata & { full_name?: string }
+  identities?: { provider: string; identity_data?: ProfileMetadata }[]
+}
 export type AuthSession = {
   access_token: string
   refresh_token: string
   expires_at: number
   user: AuthUser
+}
+
+export function githubProfileName(user?: AuthUser): string | undefined {
+  const identity = user?.identities?.find(({ provider }) => provider === 'github')
+  if (!identity && user?.app_metadata?.provider !== 'github') return undefined
+
+  const profile = identity?.identity_data
+  const metadata = user?.user_metadata
+  const username = [
+    profile?.preferred_username,
+    profile?.user_name,
+    metadata?.preferred_username,
+    metadata?.user_name,
+  ].find((value) => typeof value === 'string' && value.trim())
+  return username?.trim() ?? 'GitHub user'
 }
 
 const storageKey = 'contentstudio.auth.session'

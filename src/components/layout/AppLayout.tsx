@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Toasts } from '@/components/shared/ui'
 import { useAuth } from '@/app/AuthContext'
-import { auth } from '@/services/auth'
+import { auth, githubProfileName } from '@/services/auth'
 import { notifyError } from '@/stores/notifications'
 
 const groups = [
@@ -120,7 +120,8 @@ export default function AppLayout() {
   }))
   const entries = menu.flatMap((group) => group.items)
   const label = entries.find(({ path }) => path === pathname)?.label
-  const initials = name
+  const profileName = githubProfileName(session?.user) ?? name
+  const initials = profileName
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -234,7 +235,7 @@ export default function AppLayout() {
           >
             <span className="avatar">{initials || 'A'}</span>
             <span className="side-text">
-              <strong>{name}</strong>
+              <strong>{profileName}</strong>
               <small>Workspace owner</small>
             </span>
             <ChevronDown className="side-text profile-chevron" size={14} />
@@ -305,7 +306,9 @@ export default function AppLayout() {
               </Link>
             ))}
           </nav>
-          <small>© {new Date().getFullYear()} {config.name}</small>
+          <small>
+            © {new Date().getFullYear()} {config.name}
+          </small>
         </footer>
       </div>
       <Dialog

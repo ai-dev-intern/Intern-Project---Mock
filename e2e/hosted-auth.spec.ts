@@ -62,3 +62,28 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await expect(page.getByLabel('Email address')).toHaveValue(email)
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('')
 })
+
+test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ page }) => {
+  await page.route('**/mock-api', (route) => route.fulfill({ json: [] }))
+  await page.route('**/auth/v1/user', (route) =>
+    route.fulfill({
+      json: {
+        id: 'github-creator',
+        app_metadata: { provider: 'github' },
+        user_metadata: { full_name: 'Sample Full Name', user_name: 'github-creator' },
+      },
+    }),
+  )
+
+  await page.goto(
+    '/auth/callback#access_token=test-github&refresh_token=test-refresh&expires_in=3600',
+  )
+  const greeting = page.getByRole('heading', { name: 'Welcome back, github-creator.' })
+  await expect(greeting).toBeVisible()
+  await expect(page.getByRole('link', { name: /github-creator.*Workspace owner/i })).toBeVisible()
+  await page.reload()
+  await expect(greeting).toBeVisible()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByLabel('GitHub profile')).toHaveValue('github-creator')
+  await expect(page.getByLabel('GitHub profile')).not.toBeEditable()
+})

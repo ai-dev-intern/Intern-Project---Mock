@@ -32,6 +32,8 @@ import { useResource } from '@/hooks/useResource'
 import { useWorkspace } from '@/stores/workspace'
 import { useDeveloper } from '@/stores/developer'
 import { services } from '@/services'
+import { useAuth } from '@/app/AuthContext'
+import { githubProfileName } from '@/services/auth'
 import { dateLabel } from '@/utils/content'
 
 const quick = [
@@ -66,6 +68,8 @@ const quick = [
 ]
 export default function Dashboard() {
   const { name, goal, reminder } = useWorkspace()
+  const { session } = useAuth()
+  const greetingName = githubProfileName(session?.user) ?? name.trim().split(/\s+/)[0]
   const flags = useDeveloper((state) => state.flags)
   const analytics = useResource(services.analytics.overview)
   const accounts = useResource(services.platforms.list)
@@ -134,7 +138,7 @@ export default function Dashboard() {
           <b />
         </div>
         <div className="welcome-content">
-          <h2>Welcome back, {name.trim().split(/\s+/)[0]}.</h2>
+          <h2>Welcome back, {greetingName}.</h2>
           <p>Turn one idea into content for LinkedIn, Reddit, and your blog.</p>
           <div className="actions">
             <Button asChild>
