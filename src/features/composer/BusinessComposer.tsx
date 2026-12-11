@@ -11,23 +11,28 @@ import { createDraft, type BusinessPlatform, type BusinessPost, type Draft } fro
 
 type BusinessPostDraft = Draft & { business: NonNullable<Draft['business']> }
 
-function createBusinessDraft(taskId?: string | null): BusinessPostDraft {
+function createBusinessDraft(targets: string[], taskId?: string | null): BusinessPostDraft {
   const task = taskId ? repository.read().postTasks.find((item) => item.id === taskId) : undefined
   return {
     ...createDraft(task ? [task.text, task.notes].filter(Boolean).join('\n\n') : ''),
-    business: { selected: [], posts: {} },
+    business: {
+      selected: businessChannels.map(({ id }) => id).filter((id) => targets.includes(id)),
+      posts: {},
+    },
   }
 }
 
 export default function BusinessComposer({
   draftId,
   taskId,
+  targets,
 }: {
   draftId: string | null
   taskId: string | null
+  targets: string[]
 }) {
   if (draftId) return <SavedBusinessDraft id={draftId} />
-  return <BusinessEditor taskId={taskId} />
+  return <BusinessEditor targets={targets} taskId={taskId} />
 }
 
 function SavedBusinessDraft({ id }: { id: string }) {
@@ -53,11 +58,13 @@ const emptyPost: BusinessPost = { title: '', body: '' }
 function BusinessEditor({
   initial,
   taskId,
+  targets = [],
 }: {
   initial?: BusinessPostDraft
   taskId?: string | null
+  targets?: string[]
 }) {
-  const [draft, setDraft] = useState(() => initial ?? createBusinessDraft(taskId))
+  const [draft, setDraft] = useState(() => initial ?? createBusinessDraft(targets, taskId))
   const [active, setActive] = useState<BusinessPlatform | undefined>(draft.business.selected[0])
   const [busy, setBusy] = useState(false)
   const { selected, posts } = draft.business

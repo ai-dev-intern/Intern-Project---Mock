@@ -73,7 +73,7 @@ export default function Dashboard() {
   const business = session?.workspaceRole === 'business'
   const greetingName =
     accountUsername(session?.user, session?.workspaceRole) ??
-    (business ? 'Business owner' : name.trim().split(/\s+/)[0])
+    (business ? 'there' : name.trim().split(/\s+/)[0])
   const flags = useDeveloper((state) => state.flags)
   const analytics = useResource(services.analytics.overview)
   const accounts = useResource(services.platforms.list)

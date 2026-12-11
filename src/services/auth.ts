@@ -29,7 +29,7 @@ export type AuthSession = {
   workspaceRole?: WorkspaceRole
 }
 
-export function githubProfileName(user?: AuthUser): string | undefined {
+export function githubProfileName(user?: AuthUser, fallback = 'GitHub user'): string | undefined {
   const identity = user?.identities?.find(({ provider }) => provider === 'github')
   if (!identity && user?.app_metadata?.provider !== 'github') return undefined
 
@@ -41,7 +41,7 @@ export function githubProfileName(user?: AuthUser): string | undefined {
     metadata?.preferred_username,
     metadata?.user_name,
   ].find((value) => typeof value === 'string' && value.trim())
-  return username?.trim() ?? 'GitHub user'
+  return username?.trim() ?? fallback
 }
 
 const workspaceUsernameKey = {
@@ -56,9 +56,12 @@ export function accountUsername(
   const metadata = user?.user_metadata
   const username = metadata?.[workspaceUsernameKey[role]]
   if (typeof username === 'string' && username.trim()) return username.trim()
-  if (role === 'business') return undefined
   const original = metadata?.username
-  return (typeof original === 'string' && original.trim()) || githubProfileName(user)
+  const loginUsername = typeof original === 'string' ? original.trim() : ''
+  if (role === 'business') {
+    return githubProfileName(user, '') || loginUsername || user?.email?.split('@')[0]?.trim()
+  }
+  return loginUsername || githubProfileName(user)
 }
 
 export function accountStorageScope(session: AuthSession) {

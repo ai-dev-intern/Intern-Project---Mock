@@ -122,7 +122,7 @@ export default function AppLayout() {
   const label = entries.find(({ path }) => path === pathname)?.label
   const profileName =
     accountUsername(session?.user, session?.workspaceRole) ??
-    (session?.workspaceRole === 'business' ? 'Business owner' : name)
+    (session?.workspaceRole === 'business' ? 'Signed-in user' : name)
   const initials = profileName
     .trim()
     .split(/\s+/)

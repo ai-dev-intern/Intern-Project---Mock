@@ -142,9 +142,10 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   await page.getByRole('button', { name: 'Business owner', exact: true }).click()
   await expect(dashboard).toBeVisible()
   expect(await navigation.getByRole('link').allTextContents()).toEqual(developerLinks)
+  await expect(page.getByRole('heading', { name: 'Welcome back, creator.' })).toBeVisible()
   await navigation.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByLabel('LinkedIn character limit')).toHaveCount(0)
-  await expect(page.getByLabel('Username')).toHaveValue('')
+  await expect(page.getByLabel('Username')).toHaveValue('creator')
   await page.getByLabel('Username').fill('Business creator')
   await page.getByRole('button', { name: 'Save username' }).click()
   await expect(page.getByText('Username updated.')).toBeVisible()
@@ -198,25 +199,12 @@ test('creates an account, guides invalid logins, and remembers a successful sess
   }
   await expect(page.getByRole('checkbox', { name: 'LinkedIn', exact: true })).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Instagram', exact: true }).uncheck()
-  const answers = [
-    'Released a new product',
-    'A simpler workflow',
-    'Slow manual steps',
-    'A new template',
-    'A tight deadline',
-    'Testing early helped',
-    'Small business owners',
-  ]
-  for (const [index, answer] of answers.entries()) {
-    await page.getByRole('textbox').fill(answer)
-    if (index < answers.length - 1)
-      await page.getByRole('button', { name: 'Next question' }).click()
-  }
-  await page.getByRole('button', { name: 'Generate from interview' }).click()
-  await expect(page.getByLabel('Post text')).toHaveValue(/Released a new product/)
+  await expect(page.getByRole('heading', { name: 'Interview-to-Post' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Continue to Create Post' }).click()
+  await expect(page.getByRole('heading', { name: 'Create Post', exact: true })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Facebook', exact: true })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Instagram', exact: true })).not.toBeChecked()
-  await page.getByRole('button', { name: 'YouTube Shorts', exact: true }).click()
-  await expect(page.getByLabel('Video title')).toHaveValue('Released a new product')
+  await expect(page.getByRole('checkbox', { name: 'YouTube Shorts', exact: true })).toBeChecked()
 
   await navigation.getByRole('link', { name: 'Analytics', exact: true }).click()
   const distribution = page
@@ -269,6 +257,19 @@ test('shows the GitHub login in the dashboard, sidebar, and settings', async ({ 
   await expect(page.getByRole('link', { name: 'Change password on GitHub' })).toBeVisible()
   await page.reload()
   await expect(username).toHaveValue('studio-creator')
+  await page.route('**/auth/v1/logout', (route) => route.fulfill({ status: 204 }))
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Sign out?' })
+    .getByRole('button', { name: 'Sign out' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.goto(
+    '/auth/callback#access_token=test-github&refresh_token=test-refresh&expires_in=3600',
+  )
+  await page.getByRole('button', { name: 'Business owner', exact: true }).click()
+  await expect(greeting).toBeVisible()
+  await expect(page.getByRole('link', { name: /github-creator.*Workspace owner/i })).toBeVisible()
 })
 
 test('shows email account settings and completes password recovery', async ({ page }) => {
@@ -334,7 +335,7 @@ test('shows email account settings and completes password recovery', async ({ pa
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Account & security' })).toBeVisible()
   await expect(page.getByLabel('Email address')).toHaveValue(email)
-  await expect(page.getByLabel('Username')).toHaveValue('')
+  await expect(page.getByLabel('Username')).toHaveValue('creator')
   await expect(page.getByText('Verified', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Send password reset link' }).click()
   await expect(page.getByText('Check your inbox for a password reset link.')).toBeVisible()

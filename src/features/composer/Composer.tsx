@@ -63,7 +63,15 @@ export default function Composer() {
   const draftId = query.get('draft')
   const taskId = query.get('task') ?? query.get('idea')
   if (session?.workspaceRole === 'business') {
-    return <BusinessComposer key={draftId ?? taskId ?? 'new'} draftId={draftId} taskId={taskId} />
+    const targets = query.getAll('target')
+    return (
+      <BusinessComposer
+        key={draftId ?? JSON.stringify([taskId, targets])}
+        draftId={draftId}
+        taskId={taskId}
+        targets={targets}
+      />
+    )
   }
   if (draftId) return <ExistingDraft key={draftId} id={draftId} />
   return <NewDraft key={taskId ?? 'new'} taskId={taskId} />
